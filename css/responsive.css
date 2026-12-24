@@ -1,5 +1,6 @@
 /* ==========================================================================
    CROSS-DEVICE RESPONSIVE: IPAD / TABLET DRAWER + NATIVE iOS MOBILE SHELL
+   Designed to Apple HIG precision — zero chrome bloat, zero clipped columns!
    ========================================================================== */
 
 /* Tablet Portrait & Compact Laptops (769px – 1100px): Slide-over Glass Drawer */
@@ -27,7 +28,7 @@
   .mini-cal-grid{grid-template-columns:1fr}
 }
 
-/* Mobile Phones (<= 768px): Native iOS Floating Tab Bar + Day View + Bottom Sheets */
+/* Mobile Phones (<= 768px): Native Apple iOS Shell + Fit-to-Screen Week + Day Timeline */
 @media (max-width:768px){
   body{font-size:14.5px}
 
@@ -35,8 +36,8 @@
   .glass-pane{
     backdrop-filter:none;-webkit-backdrop-filter:none;
     background:var(--surface);
-    border-radius:20px;
-    box-shadow:0 4px 18px rgba(15,23,42,.06);
+    border-radius:18px;
+    box-shadow:0 2px 14px rgba(15,23,42,.06);
   }
   [data-theme="dark"] .glass-pane{background:var(--surface)}
   .glass-capsule{
@@ -45,21 +46,23 @@
   }
   .icon-only{width:34px}
 
-  /* Compact Single-Row Mobile Topbar */
+  /* Compact Single-Row iOS Topbar (46px total) */
   .topbar{
-    padding:calc(8px + var(--safe-top)) 10px 6px;
+    padding:calc(6px + var(--safe-top)) 10px 6px;
     gap:6px;
   }
-  #mainNavSeg,#sidebarToggleBtn,.file-pill .fname-sep{display:none!important}
-  .brand-pill{padding:0 10px 0 6px;font-size:14px}
+  .global-load-bar{margin:0 10px 6px;padding:7px 12px;border-radius:12px}
+  #mainNavSeg,#sidebarToggleBtn{display:none!important}
+  .brand-pill{padding:0 5px;height:34px;width:34px;justify-content:center}
   .brand-pill span:last-child{display:none}
-  .file-pill{max-width:146px;padding:0 10px;font-size:12.5px}
+  .brand-pill .app-icon{width:24px;height:24px;border-radius:7px}
+  .file-pill{max-width:162px;padding:0 10px;font-size:12.5px;font-weight:600}
   .topbar-right{gap:5px}
   .topbar-right .glass-capsule span:not(.count-pill){display:none}
 
   /* Full-height App Body above Mobile Bottom Tab Bar */
   .app-body{
-    padding:0 8px calc(70px + var(--safe-bottom));
+    padding:0 6px calc(66px + var(--safe-bottom));
     overflow:hidden;
   }
   .split,.split.collapsed{
@@ -71,82 +74,199 @@
   /* Switch cleanly between Sidebar (Courses/Filters) & Calendar Canvas on Mobile */
   .sidebar,.canvas{
     flex:1;min-height:0;width:100%;
-    border-radius:20px;
+    border-radius:18px;
   }
   body[data-mobile-pane="courses"] .canvas,
   body[data-mobile-pane="filters"] .canvas{display:none!important}
   body[data-mobile-pane="calendar"] .sidebar{display:none!important}
   .sidebar .sb-head{display:none}
-  .sb-scroll{padding:12px 12px 18px}
-  .sb-foot{padding:10px 12px}
-  .btn-block{height:44px;font-size:15px}
+  .sb-scroll{padding:11px 11px 16px;gap:12px}
+  .sb-foot{padding:9px 11px;gap:7px}
+  .btn-block{height:43px;font-size:15px}
 
-  /* Mobile Calendar Toolbar & Metrics */
-  .res-toolbar{padding:8px 10px;gap:6px}
-  .tb-group{gap:5px;width:100%;justify-content:space-between}
-  .tb-group:first-child{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .tb-group:first-child::-webkit-scrollbar{display:none}
-  #sortSelect{max-width:155px;font-size:12.5px}
-  .metrics-strip{padding:7px 12px;gap:6px;font-size:12.5px}
-  .m-pills{gap:9px}
-  .quick-banner,.lock-banner,.notime-strip,.alert-ribbon{padding:7px 12px;font-size:12.5px}
+  /* ========================================================================
+     ULTRA-CLEAN 2-ROW MOBILE CALENDAR CHROME (Saves ~130px vertical space!)
+     ======================================================================== */
+  .res-toolbar{
+    flex-direction:column;align-items:stretch;
+    padding:7px 10px 6px;gap:6px;
+  }
+  .tb-nav{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;
+  }
+  .tb-nav .pager-capsule{padding:2px;height:32px}
+  .tb-nav .pg-first{display:none}
+  .tb-nav .pg-btn{height:28px;min-width:28px;padding:0 7px;font-size:15px}
+  .tb-nav .pg-ind{height:28px;padding:0 8px;font-size:13px}
 
-  /* Mobile Day-View Switcher & Card Timeline */
-  .mobile-day-strip{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    padding:8px 10px;border-bottom:0.5px solid var(--sep);
-    background:var(--surface-2);flex-shrink:0;
+  /* Sleek iOS [ Ngày | Tuần ] Segmented Switcher */
+  .mobile-cal-seg{
+    display:inline-flex;flex-shrink:0;
+    padding:2px;border-radius:10px;
+  }
+  .mobile-cal-seg button{
+    height:28px;padding:0 13px;font-size:12.5px;font-weight:600;
+  }
+
+  /* Single Edge-to-Edge Horizontal Action Pill Strip (ZERO 2-row wrapping!) */
+  .tb-tools{
+    width:100%;display:flex;align-items:center;gap:6px;
+    flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+    padding-bottom:1px;
+  }
+  .tb-tools::-webkit-scrollbar{display:none}
+  .tb-tools > *{flex-shrink:0}
+  .tb-tools .field.sm{
+    height:30px;border-radius:99px;font-size:12px;font-weight:600;
+    padding:0 24px 0 10px;background-position:right 8px center;
+  }
+  #sortSelect{max-width:146px}
+  .tb-tools .week-nav .pg-btn{display:none}
+  #weekSelect{max-width:106px}
+  .tb-tools .btn-sm{
+    height:30px;padding:0 11px;font-size:12px;gap:4px;white-space:nowrap;
+  }
+  .tb-tools .btn-sm svg{width:13.5px;height:13.5px}
+
+  /* Single-Line Compact Metrics + Exact Total Count Strip */
+  .metrics-strip{
+    padding:5px 10px;gap:8px;
+    flex-wrap:nowrap;align-items:center;justify-content:space-between;
+    font-size:12px;background:var(--surface-2);
+  }
+  .m-pills{
+    flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+    gap:8px;min-width:0;flex:1;
+    -webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);
+    mask-image:linear-gradient(90deg,#000 90%,transparent);
+    padding-right:8px;
+  }
+  .m-pills::-webkit-scrollbar{display:none}
+  .m-item{white-space:nowrap;gap:3px;font-size:12px}
+  .m-hide-mob{display:none!important}
+  .m-right{flex-wrap:nowrap;gap:6px;flex-shrink:0}
+  .exact-count-btn{
+    padding:3px 9px;font-size:11.5px;
+    background:var(--blue-tint);color:var(--blue);
+  }
+
+  .quick-banner,.lock-banner,.notime-strip,.alert-ribbon{padding:6px 10px;font-size:12px;gap:6px}
+
+  /* ========================================================================
+     MOBILE DAY-VIEW STRIP (SHOWN ONLY IN "Ngày" MODE — HIDDEN IN "Tuần" MODE!)
+     ======================================================================== */
+  body[data-cal-view="week"] .mobile-day-strip{display:none!important}
+  body[data-cal-view="day"] .mobile-day-strip{
+    display:flex;align-items:center;padding:6px 8px;
+    border-bottom:0.5px solid var(--sep);
+    background:var(--surface);flex-shrink:0;
   }
   .mobile-day-pills{
-    display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;
+    display:grid;grid-auto-flow:column;grid-auto-columns:1fr;
+    gap:4px;width:100%;
   }
-  .mobile-day-pills::-webkit-scrollbar{display:none}
   .mday-btn{
     border:0;background:transparent;color:var(--text-2);
-    min-width:36px;flex:1;height:40px;padding:0 5px;border-radius:11px;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-    font-size:12px;font-weight:600;position:relative;flex-shrink:0;
-    transition:background .16s,color .16s,transform .14s;
+    height:40px;padding:0 4px;border-radius:12px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-size:12.5px;font-weight:600;position:relative;
+    transition:background .16s var(--ease-ios),color .16s,transform .12s;
   }
   .mday-btn:active{transform:scale(.94)}
-  .mday-btn.on{background:var(--blue);color:#fff;box-shadow:0 3px 10px rgba(0,122,255,.28)}
-  .mday-dot{width:5px;height:5px;border-radius:50%;background:var(--blue);opacity:.7}
+  .mday-btn.on{background:var(--blue);color:#fff;box-shadow:0 3px 10px rgba(0,122,255,.26)}
+  .mday-dot{width:4.5px;height:4.5px;border-radius:50%;background:var(--blue);opacity:.75}
   .mday-btn.on .mday-dot{background:#fff;opacity:1}
   .mday-btn.free .mday-dot{opacity:0}
-  .mday-mode-btn{
-    border:0;background:var(--fill);color:var(--text);
-    height:32px;padding:0 10px;border-radius:10px;font-size:12px;font-weight:600;
-    white-space:nowrap;flex-shrink:0;
-  }
 
-  /* When Mobile Day View is active, show crisp stacked timeline cards instead of cramped 6-col grid */
+  /* ========================================================================
+     MOBILE DAY TIMELINE CARDS (Apple Calendar iOS Timeline Style!)
+     ======================================================================== */
   body[data-cal-view="day"] .cal-viewport{display:none!important}
   body[data-cal-view="day"] .mobile-day-list{
     display:flex;flex-direction:column;gap:10px;
     flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
-    padding:12px 12px 22px;background:var(--surface);
+    padding:10px 10px 18px;background:var(--surface);
   }
+  .mday-row{
+    display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;align-items:stretch;
+    animation:tilePop .2s var(--ease-spring) backwards;
+  }
+  .mday-timecol{
+    display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;
+    padding-top:6px;line-height:1.25;
+  }
+  .mday-timecol strong{font-size:12.5px;font-weight:700;color:var(--text)}
+  .mday-timecol span{font-size:11px;color:var(--text-3);margin-top:1px}
+  .mday-timecol em{font-style:normal;font-size:10px;color:var(--text-3);margin-top:auto;padding-bottom:6px;opacity:.75}
+
   .mday-card{
     border:0;width:100%;text-align:left;
-    border-radius:16px;padding:12px 14px 12px 18px;position:relative;
+    border-radius:15px;padding:11px 12px 11px 16px;position:relative;
     background:hsl(var(--h) 88% 95%);color:hsl(var(--h) 66% 20%);
-    box-shadow:0 2px 8px rgba(15,23,42,.06);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 1px 6px rgba(15,23,42,.05);
     display:flex;flex-direction:column;gap:5px;
-    animation:tilePop .22s var(--ease-spring) backwards;
+    transition:transform .14s var(--ease-ios);
   }
-  .mday-card::before{content:"";position:absolute;top:10px;bottom:10px;left:6px;width:4px;border-radius:99px;background:hsl(var(--h) 76% 48%)}
-  [data-theme="dark"] .mday-card{background:hsl(var(--h) 44% 22%);color:hsl(var(--h) 92% 92%)}
+  .mday-card:active{transform:scale(.985)}
+  .mday-card::before{content:"";position:absolute;top:9px;bottom:9px;left:5px;width:3.5px;border-radius:99px;background:hsl(var(--h) 76% 48%)}
+  [data-theme="dark"] .mday-card{background:hsl(var(--h) 44% 22%);color:hsl(var(--h) 92% 92%);box-shadow:inset 0 1px 0 rgba(255,255,255,.09), 0 2px 8px rgba(0,0,0,.28)}
   [data-theme="dark"] .mday-card::before{background:hsl(var(--h) 84% 62%)}
   .mday-card.locked{box-shadow:inset 0 0 0 1.5px var(--amber-vivid), 0 2px 10px rgba(255,149,0,.18)}
   .mday-card.opt-diff{box-shadow:inset 0 0 0 2px var(--green-vivid)}
-  .mday-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700}
-  .mday-title{font-size:15px;font-weight:700;line-height:1.25}
-  .mday-meta{font-size:13px;opacity:.88;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .mday-empty{text-align:center;padding:38px 18px;color:var(--text-3);font-size:14px}
-  .mday-busy{padding:10px 14px;border-radius:14px;border:1px dashed var(--sep-strong);background:var(--cal-busy);font-size:13px;color:var(--text-2)}
+  .mday-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .mday-title{font-size:14.5px;font-weight:700;line-height:1.25}
+  .mday-meta{font-size:12.5px;opacity:.88;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .mday-pill{
+    display:inline-flex;align-items:center;padding:1.5px 7px;border-radius:6px;
+    background:rgba(255,255,255,.58);font-weight:600;font-size:11.5px;
+  }
+  [data-theme="dark"] .mday-pill{background:rgba(0,0,0,.28)}
+  .mday-lunch{
+    display:flex;align-items:center;gap:8px;padding:2px 4px;
+    font-size:11px;font-weight:600;color:var(--text-3);
+  }
+  .mday-lunch::before,.mday-lunch::after{content:"";flex:1;height:0.5px;background:var(--sep-strong)}
+  .mday-empty{text-align:center;padding:42px 18px;color:var(--text-3);font-size:14px;line-height:1.6}
+  .mday-busy{padding:9px 12px;border-radius:13px;border:1px dashed var(--sep-strong);background:var(--cal-busy);font-size:12.5px;color:var(--text-2)}
 
-  /* Popovers centered neatly on mobile */
-  .popover{position:fixed;top:auto;bottom:calc(74px + var(--safe-bottom));left:12px;right:12px;width:auto;transform-origin:bottom center}
+  /* ========================================================================
+     MOBILE FIT-TO-SCREEN WEEK GRID ("Tuần" MODE — ZERO CLIPPED COLUMNS!)
+     All 6 days (T2–T7) fit crisply on 100% phone width at once!
+     ======================================================================== */
+  .cal-inner{min-width:0;width:100%}
+  .day-full{display:none}
+  .day-short{display:inline}
+  .cal-header{height:30px}
+  .cal-hcell{font-size:11.5px;gap:2px;flex-direction:column;line-height:1.1}
+  .cal-hcell small{font-size:9px;display:none}
+  .t-tick{right:3px;font-size:8.8px;line-height:1.1}
+  .t-tick span{font-size:8px}
+  .lunch-overlay{font-size:9.5px}
+  .lunch-overlay span{padding:1px 7px}
+  .rest-band,.rest-slot{padding:2px}
+  .rest-band span,.rest-slot span{font-size:8px;padding:1px 3px}
+  .busy-tile{left:1.5px;right:1.5px;border-radius:6px;padding:2px 4px;font-size:9px}
+
+  .ev-tile{
+    border-radius:7px;
+    padding:3px 3px 3px 6px;
+    gap:1px;
+    box-shadow:0 1px 2px rgba(15,23,42,.08);
+  }
+  .ev-tile::before{top:3px;bottom:3px;left:2px;width:2.5px}
+  .ev-tile.warn-fresh::after,.ev-tile.warn-reg::after{top:3px;right:3px;width:5px;height:5px}
+  .ev-title{font-size:9.8px;line-height:1.14;-webkit-line-clamp:3;letter-spacing:-.01em}
+  .ev-sub{font-size:8.6px;line-height:1.15;opacity:.86}
+  .ev-note{display:none}
+  .ev-foot{font-size:8.4px;line-height:1.15;gap:2px}
+  .ev-foot .ev-badges{display:none}
+  .drop-zone-tile{border-radius:7px;padding:3px 4px}
+  .dz-head{font-size:9.5px}
+  .dz-sub{font-size:8.5px}
+
+  /* Popovers rendered cleanly as floating iOS cards above bottom bar */
+  .popover{position:fixed;top:auto;bottom:calc(70px + var(--safe-bottom));left:10px;right:10px;width:auto!important;max-height:70dvh;overflow-y:auto;transform-origin:bottom center}
 
   /* Native iOS Bottom Sheets on Mobile */
   .sheet{align-items:flex-end;padding:0}
@@ -161,38 +281,38 @@
     content:"";display:block;width:38px;height:4.5px;border-radius:99px;
     background:var(--sep-strong);margin:9px auto 0;flex-shrink:0;
   }
-  .sheet-head{padding:12px 16px}
-  .sheet-head h3{font-size:17px}
-  .sheet-body{padding:14px 16px}
-  .sheet-foot{padding:11px 16px calc(12px + var(--safe-bottom))}
+  .sheet-head{padding:11px 16px}
+  .sheet-head h3{font-size:16.5px}
+  .sheet-body{padding:13px 16px}
+  .sheet-foot{padding:10px 16px calc(11px + var(--safe-bottom))}
   .kv-grid,.opt-controls-grid,.mini-cal-grid{grid-template-columns:1fr}
   .bt-grid{grid-template-columns:1fr}
   .stats-summary{grid-template-columns:repeat(2,1fr);gap:10px}
   .st-box strong{font-size:22px}
-  .pane-scroll{padding:14px;border-radius:20px}
+  .pane-scroll{padding:13px;border-radius:18px}
   .saved-grid{grid-template-columns:1fr}
-  .diag-pane{padding:14px}
-  .onboard{padding:14px}
-  .drop-card{padding:26px 18px}
+  .diag-pane{padding:12px}
+  .onboard{padding:12px}
+  .drop-card{padding:24px 16px}
   .glass-tooltip{display:none!important}
-  .toast-dock{bottom:calc(74px + var(--safe-bottom))}
+  .toast-dock{bottom:calc(70px + var(--safe-bottom))}
 
   /* Native iOS Floating Bottom Tab Bar */
   .mobile-tabbar{
     display:grid;
     grid-template-columns:repeat(5,1fr);
-    position:fixed;left:8px;right:8px;bottom:calc(6px + var(--safe-bottom));
-    z-index:240;height:58px;padding:4px;
+    position:fixed;left:8px;right:8px;bottom:calc(5px + var(--safe-bottom));
+    z-index:240;height:56px;padding:3.5px;
     border-radius:22px;
     background:var(--glass-popover);
-    backdrop-filter:blur(20px) saturate(190%);
-    -webkit-backdrop-filter:blur(20px) saturate(190%);
+    backdrop-filter:blur(22px) saturate(195%);
+    -webkit-backdrop-filter:blur(22px) saturate(195%);
     border:0.5px solid var(--sep-strong);
-    box-shadow:var(--specular), 0 10px 30px rgba(15,23,42,.14);
+    box-shadow:var(--specular), 0 8px 28px rgba(15,23,42,.13);
   }
   .mtab{
     border:0;background:transparent;color:var(--text-3);
-    border-radius:16px;
+    border-radius:17px;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     font-size:10.5px;font-weight:600;position:relative;
     transition:color .18s,background .18s,transform .14s;
@@ -200,9 +320,10 @@
   .mtab:active{transform:scale(.94)}
   .mtab.on{color:var(--blue);background:var(--blue-tint)}
   .mtab .mbadge{
-    position:absolute;top:4px;right:calc(50% - 19px);
+    position:absolute;top:3px;right:calc(50% - 20px);
     min-width:16px;height:16px;padding:0 4px;border-radius:99px;
-    background:var(--blue);color:#fff;font-size:10px;font-weight:700;
+    background:var(--blue);color:#fff;font-size:9.5px;font-weight:700;
+    border:1.5px solid var(--surface);
     display:inline-flex;align-items:center;justify-content:center;
   }
   .mtab .mbadge[data-n="0"]{display:none}

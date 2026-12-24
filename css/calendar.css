@@ -7,6 +7,24 @@
   min-height:0;overflow:hidden;position:relative;
 }
 
+/* Global Excel Loading Progress Strip (visible across all tabs/devices) */
+.global-load-bar{
+  margin:0 16px 8px;
+  padding:8px 14px;border-radius:14px;
+  background:var(--glass-popover);
+  border:0.5px solid var(--sep-strong);
+  box-shadow:0 4px 16px rgba(0,122,255,.10);
+  flex-shrink:0;
+  animation:bannerDrop .2s var(--ease-spring) both;
+}
+.glb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:600;color:var(--text)}
+.glb-track{height:5px;border-radius:99px;background:var(--fill);overflow:hidden;margin-top:6px}
+.glb-track i{display:block;height:100%;width:15%;border-radius:99px;background:var(--blue);transition:width .24s var(--ease-ios)}
+
+.mobile-cal-seg{display:none}
+.day-short{display:none}
+.m-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
 .quick-banner{
   flex-shrink:0;padding:8px 16px;
   border-bottom:0.5px solid var(--sep);
@@ -25,11 +43,11 @@
 @keyframes bannerDrop{from{opacity:0;transform:translate3d(0,-6px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 
 .res-toolbar{
-  flex-shrink:0;padding:10px 14px;
+  flex-shrink:0;padding:9px 12px;
   border-bottom:0.5px solid var(--sep);
-  display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
 }
-.tb-group{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tb-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 
 .pager-capsule{display:inline-flex;align-items:center;gap:2px;padding:2.5px;border-radius:980px;background:var(--fill);border:0.5px solid var(--sep)}
 .pg-btn{
@@ -159,8 +177,18 @@
 .lunch-row{
   position:absolute;left:0;right:0;z-index:2;
   background:var(--cal-lunch);border-top:0.5px dashed var(--sep-strong);border-bottom:0.5px dashed var(--sep-strong);
+  pointer-events:none;
+}
+.lunch-overlay{
+  position:absolute;right:0;z-index:3;
   display:flex;align-items:center;justify-content:center;
-  font-size:11px;font-weight:500;color:var(--text-3);pointer-events:none;
+  font-size:11px;font-weight:600;letter-spacing:.01em;
+  color:var(--text-3);pointer-events:none;
+}
+.lunch-overlay span{
+  padding:2px 10px;border-radius:99px;
+  background:var(--surface);border:0.5px solid var(--sep);
+  opacity:.86;
 }
 .rest-band{position:absolute;left:0;right:0;z-index:1;background:var(--cal-rest);display:flex;align-items:flex-start;justify-content:flex-end;padding:5px 6px;cursor:pointer;transition:background .16s}
 .rest-band:hover{background:var(--blue-tint)}

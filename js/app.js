@@ -279,11 +279,29 @@ async function solve(){
    ========================================================================== */
 function setLoadProgress(show, pct = 0, label = ''){
   const box = $('loadProgBox');
-  if(!box) return;
-  box.hidden = !show;
-  if(show){
-    $('loadProgLabel').textContent = label;
-    $('loadProgFill').style.width = pct + '%';
+  if(box){
+    box.hidden = !show;
+    if(show){
+      $('loadProgLabel').textContent = label;
+      $('loadProgFill').style.width = pct + '%';
+    }
+  }
+  const gbar = $('globalLoadBar');
+  if(gbar){
+    gbar.hidden = !show;
+    if(show){
+      $('globalLoadLabel').textContent = label;
+      $('globalLoadPct').textContent = Math.round(pct) + '%';
+      $('globalLoadFill').style.width = pct + '%';
+    }
+  }
+  const sbox = $('excelSheetProg');
+  if(sbox){
+    sbox.hidden = !show;
+    if(show){
+      $('excelSheetProgLabel').textContent = label;
+      $('excelSheetProgFill').style.width = pct + '%';
+    }
   }
 }
 
@@ -293,6 +311,7 @@ async function applyLoadedDB(db){
   S.exactTotal = null; S.exactCounting = false; S.exactCapped = false;
   IDB.save(serializeDBForTransfer());
   SolverWorker.syncDB();
+  closeSheet('sheet-excel');
   renderAll();
   showCanvasState('empty');
   toast('Đã nạp ' + Object.keys(S.courses).length.toLocaleString('vi-VN') + ' học phần · ' + Object.keys(S.classes).length.toLocaleString('vi-VN') + ' mã lớp (đã lưu cache)');
@@ -411,7 +430,9 @@ Object.assign(Bus, {
    ========================================================================== */
 const ACTIONS = {
   pickFile:() => $('fileInput').click(),
+  openExcelSheet:() => { renderTopStatus(); openSheet('sheet-excel'); },
   startDemo:() => startDemo(),
+  startDemoFromSheet:() => { closeSheet('sheet-excel'); startDemo(); },
   tab:el => switchTab(el.dataset.tab),
   sbTab:el => switchSbTab(el.dataset.sbtab),
   mobileTab:el => switchMobileTab(el.dataset.mtab),
@@ -514,6 +535,13 @@ const ACTIONS = {
     if(nextIdx !== sel.selectedIndex){ UI.calGlideDir = dir; sel.selectedIndex = nextIdx; renderCalendar(true); }
   },
   mobileDay:el => { S.mobileDay = +el.dataset.d; renderCalendar(false); },
+  setCalMode:el => {
+    const mode = el.dataset.mode === 'week' ? 'week' : 'day';
+    if(S.calViewMode === mode) return;
+    S.calViewMode = mode;
+    renderCalendar(false);
+    commit();
+  },
   toggleCalViewMode:() => {
     S.calViewMode = (S.calViewMode === 'week') ? 'day' : 'week';
     renderCalendar(false); commit();
@@ -848,7 +876,17 @@ function initEvents(){
     }
   });
 
-  window.addEventListener('resize', () => syncAllSegThumbs(true));
+  let lastMobBp = isMobileViewport();
+  window.addEventListener('resize', () => {
+    const nowMob = isMobileViewport();
+    if(nowMob !== lastMobBp){
+      lastMobBp = nowMob;
+      renderTopStatus();
+      renderTotalCountBadge();
+      if(S.view.length) renderCalendar(false);
+    }
+    syncAllSegThumbs(true);
+  });
 
   const dropCard = $('dropCard');
   ['dragenter','dragover'].forEach(ev => dropCard.addEventListener(ev, e => { e.preventDefault(); dropCard.classList.add('over'); }));

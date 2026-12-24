@@ -41,6 +41,7 @@ const fmtNum = n => Number.isInteger(n) ? String(n) : String(+n.toFixed(1));
 
 function parseClock(v){
   if(v == null || v === '') return null;
+  if(typeof v === 'number' && v > 0 && v < 1) return Math.round(v * 1440);
   const s = String(v).trim();
   const m = s.match(/^(\d{1,2})[:hH](\d{2})$/);
   if(m) return +m[1] * 60 + +m[2];

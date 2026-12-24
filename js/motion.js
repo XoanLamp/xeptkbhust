@@ -196,6 +196,7 @@ function showCanvasState(which){
       el.classList.add('canvas-enter');
     }
   });
+  if(which === 'results') requestAnimationFrame(() => syncAllSegThumbs(true));
 }
 
 /* Zero-Reflow Capsule Sheen (cached rect on pointerover + rAF coalesce) */

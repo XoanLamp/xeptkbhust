@@ -2,7 +2,10 @@
    DEDICATED EXCEL PARSER WEB WORKER (CLASSIC WORKER FOR importScripts XLSX)
    Parses 10,500+ row HUST .xlsx/.xls/.csv completely off the main thread!
    ========================================================================== */
-const XLSX_CDN = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const XLSX_CDNS = [
+  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+  'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+];
 let xlsxLoaded = false;
 
 const PERIODS = [
@@ -13,6 +16,7 @@ const PERIODS = [
 const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
 function parseClock(v){
   if(v == null || v === '') return null;
+  if(typeof v === 'number' && v > 0 && v < 1) return Math.round(v * 1440);
   const s = String(v).trim(), m = s.match(/^(\d{1,2})[:hH](\d{2})$/);
   if(m) return +m[1] * 60 + +m[2];
   const d = s.replace(/\D/g, '');
@@ -172,19 +176,26 @@ self.onmessage = function(ev){
   const {id, buffer, fileName} = ev.data;
   try{
     if(!xlsxLoaded){
-      self.postMessage({id, progress:18, label:'Đang khởi tạo bộ đọc Excel...'});
-      importScripts(XLSX_CDN);
-      xlsxLoaded = true;
+      self.postMessage({id, progress:18, label:'Đang khởi tạo bộ đọc Excel…'});
+      let lastErr = null;
+      for(let u = 0; u < XLSX_CDNS.length && !xlsxLoaded; u++){
+        try{ importScripts(XLSX_CDNS[u]); if(typeof XLSX !== 'undefined') xlsxLoaded = true; }
+        catch(e){ lastErr = e; }
+      }
+      if(!xlsxLoaded){
+        self.postMessage({id, ok:false, fallbackMain:true, error:lastErr && lastErr.message ? lastErr.message : 'CDN Worker failed'});
+        return;
+      }
     }
-    self.postMessage({id, progress:45, label:'Đang giải mã file ' + fileName + '...'});
+    self.postMessage({id, progress:45, label:'Đang giải mã ' + fileName + '…'});
     const wb = XLSX.read(new Uint8Array(buffer), {type:'array'});
-    self.postMessage({id, progress:72, label:'Đang chuẩn hóa dữ liệu học phần HUST...'});
+    self.postMessage({id, progress:72, label:'Đang chuẩn hóa dữ liệu học phần HUST…'});
 
     for(const name of wb.SheetNames){
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:''});
-      for(let i = 0; i < Math.min(20, rows.length); i++){
+      for(let i = 0; i < Math.min(40, rows.length); i++){
         const r = rows[i]; if(!r || r.length < 4) continue;
-        if(findCol(r, ['ma lop'], true) !== -1 && findCol(r, ['ma hp', 'ma hoc phan']) !== -1){
+        if(findCol(r, ['ma lop', 'class id'], true) !== -1 && findCol(r, ['ma hp', 'ma hoc phan', 'course id']) !== -1){
           const db = ingestRows(rows, i, fileName);
           if(!Object.keys(db.courses).length){
             self.postMessage({id, ok:false, error:'File không có dữ liệu học phần hợp lệ.'});

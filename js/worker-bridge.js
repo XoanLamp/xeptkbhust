@@ -103,6 +103,9 @@ const ExcelWorker = {
             if(d.progress != null){ if(onProgress) onProgress(d.progress, d.label); return; }
             cleanup();
             if(d.ok) resolve(d.db);
+            else if(d.fallbackMain){
+              parseExcelOnMainThread(arrayBuffer, fileName, onProgress).then(resolve, reject);
+            }
             else reject(new Error(d.error || 'Lỗi đọc file Excel.'));
           };
           this.worker.onerror = () => {
@@ -110,7 +113,7 @@ const ExcelWorker = {
             try{ this.worker.terminate(); }catch(e){}
             this.worker = null;
             this.available = false;
-            parseExcelOnMainThread(arrayBuffer, fileName).then(resolve, reject);
+            parseExcelOnMainThread(arrayBuffer, fileName, onProgress).then(resolve, reject);
           };
           // Clone buffer in case fallback needs it if worker errors immediately
           const copy = arrayBuffer.slice(0);
@@ -120,7 +123,7 @@ const ExcelWorker = {
           this.available = false;
         }
       }
-      parseExcelOnMainThread(arrayBuffer, fileName).then(resolve, reject);
+      parseExcelOnMainThread(arrayBuffer, fileName, onProgress).then(resolve, reject);
     });
   }
 };
@@ -143,8 +146,10 @@ function ensureXlsxLoaded(){
   });
 }
 
-async function parseExcelOnMainThread(arrayBuffer, fileName){
+async function parseExcelOnMainThread(arrayBuffer, fileName, onProgress){
+  if(onProgress) onProgress(22, 'Đang nạp bộ giải mã Excel…');
   await ensureXlsxLoaded();
+  if(onProgress) onProgress(55, 'Đang giải mã ' + fileName + '…');
   return new Promise((resolve, reject) => {
     if(typeof XLSX === 'undefined'){
       reject(new Error('Không tải được thư viện SheetJS đọc Excel.'));
@@ -152,11 +157,12 @@ async function parseExcelOnMainThread(arrayBuffer, fileName){
     }
     try{
       const wb = XLSX.read(new Uint8Array(arrayBuffer), {type:'array'});
+      if(onProgress) onProgress(80, 'Đang chuẩn hóa dữ liệu học phần HUST…');
       for(const name of wb.SheetNames){
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:''});
-        for(let i = 0; i < Math.min(20, rows.length); i++){
+        for(let i = 0; i < Math.min(40, rows.length); i++){
           const r = rows[i]; if(!r || r.length < 4) continue;
-          if(findCol(r, ['ma lop'], true) !== -1 && findCol(r, ['ma hp', 'ma hoc phan']) !== -1){
+          if(findCol(r, ['ma lop', 'class id'], true) !== -1 && findCol(r, ['ma hp', 'ma hoc phan', 'course id']) !== -1){
             const db = ingestRowsToDB(rows, i, fileName, false);
             if(!Object.keys(db.courses).length){ reject(new Error('File không có dữ liệu học phần hợp lệ.')); return; }
             resolve(db);

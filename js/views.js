@@ -8,7 +8,7 @@ const TKB = (root.TKB = root.TKB || {});
 const { S, UI, $, Bus, cur, hasData, hueFor, readCfg, getLocalDB } = TKB.state;
 const { DAY_S, DAY_F, norm, esc, fmtMin, fmtNum, isFreshRow } = TKB.utils;
 const { hierarchyCore, flatMain, scoreWithWeights } = TKB.solverCore;
-const { toast, updateSegThumb, syncAllSegThumbs } = TKB.motion;
+const { toast, updateSegThumb, syncAllSegThumbs, isMobileViewport } = TKB.motion;
 const { updateSolveCta, updateLockBanner } = TKB.optimize;
 
 const SearchState = {items:[], idx:-1};
@@ -20,13 +20,23 @@ function updateFilterBadge(){
   if(mb){ mb.textContent = n; mb.dataset.n = String(n); }
 }
 
+function shortExcelLabel(name, isDemo){
+  const m = String(name || '').match(/(20\d{2})\.?([123])/);
+  if(m) return (isDemo ? 'Mẫu ' : 'TKB ') + m[1] + '.' + m[2];
+  return String(name || 'Excel TKB').replace(/\.(xlsx|xls|csv)$/i, '');
+}
+
 function renderTopStatus(){
   const has = hasData();
   const fp = $('fileStatusBtn');
+  const courseCount = Object.keys(S.courses).length;
+  const classCount = Object.keys(S.classes).length;
   fp.classList.toggle('ready', has);
   $('fileNameLabel').textContent = has
-    ? (S.fileName + ' · ' + Object.keys(S.courses).length.toLocaleString('vi-VN') + ' môn')
-    : 'Nạp file Excel TKB…';
+    ? (isMobileViewport()
+        ? shortExcelLabel(S.fileName, S.demo)
+        : (S.fileName + ' · ' + courseCount.toLocaleString('vi-VN') + ' môn'))
+    : (isMobileViewport() ? 'Nạp Excel…' : 'Nạp file Excel TKB…');
   if(S.updatedNote) fp.title = S.updatedNote;
   $('freshK').textContent = 'K' + S.maxK;
   $('savedBadge').textContent = S.saved.length;
@@ -34,6 +44,23 @@ function renderTopStatus(){
   if(ms){ ms.textContent = S.saved.length; ms.dataset.n = String(S.saved.length); }
   const rCount = S.locked.size + S.burned.size;
   $('rescueBadge').textContent = rCount;
+
+  // Keep Sheet 8 (#sheet-excel) metadata synced
+  const ft = $('excelFileTitle'), fs = $('excelFileStats'), fn = $('excelFileNote');
+  if(ft && fs){
+    if(has){
+      ft.textContent = S.fileName + (S.demo ? ' (Dữ liệu mẫu)' : '');
+      fs.textContent = courseCount.toLocaleString('vi-VN') + ' học phần · ' + classCount.toLocaleString('vi-VN') + ' mã lớp · K' + S.maxK;
+      if(fn){
+        if(S.updatedNote){ fn.hidden = false; fn.textContent = S.updatedNote; }
+        else fn.hidden = true;
+      }
+    } else {
+      ft.textContent = 'Chưa nạp file Excel TKB';
+      fs.textContent = 'Chọn file .xlsx / .xls / .csv xuất từ cổng Đào tạo HUST.';
+      if(fn) fn.hidden = true;
+    }
+  }
 }
 
 function renderCourses(){

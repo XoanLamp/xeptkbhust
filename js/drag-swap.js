@@ -11,7 +11,7 @@ const {
   hierarchyCore, flatMain, makeOptCore, optConflictCore, violatesCore,
   evaluate, scoreWithWeights
 } = TKB.solverCore;
-const { toast, hideTooltip } = TKB.motion;
+const { toast, hideTooltip, isMobileViewport } = TKB.motion;
 const { pack, renderResults } = TKB.calendar;
 
 let dragState = null;
@@ -134,21 +134,22 @@ function enterDragMode(clientX, clientY){
   });
 
   const {T0, PX} = UI.calGeo;
+  const g = isMobileViewport() ? 1.5 : 4;
   for(const dStr in byDay){
     const col = document.querySelector('#calBody .day-col[data-day="' + dStr + '"]');
     if(!col) continue;
     pack(byDay[dStr]).forEach(it => {
       const cs = it.s, cand = cs._cand;
       const top = Math.round((cs.start - T0) * PX);
-      const h = Math.max(36, Math.round((cs.end - cs.start) * PX) - 2);
+      const h = Math.max(30, Math.round((cs.end - cs.start) * PX) - 2);
       const w = 100 / it.n;
       const dz = document.createElement('div');
       dz.classList.add('drop-zone-tile');
       dz.dataset.candCode = cand.maLop;
       dz.style.top = top + 'px';
       dz.style.height = h + 'px';
-      dz.style.left = 'calc(' + (it.col * w) + '% + 4px)';
-      dz.style.width = 'calc(' + w + '% - 8px)';
+      dz.style.left = 'calc(' + (it.col * w) + '% + ' + g + 'px)';
+      dz.style.width = 'calc(' + w + '% - ' + (g * 2) + 'px)';
       const wTags = [];
       if(S.disp.warnTags && cs.fresh) wTags.push('<span class="ev-warn-tag fresh">K' + S.maxK + '</span>');
       if(S.disp.warnTags && cs.notOpenReg) wTags.push('<span class="ev-warn-tag reg">' + (cs.regClosed ? 'Hết ĐK' : 'Chưa ĐK') + '</span>');

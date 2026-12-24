@@ -7,7 +7,7 @@ const TKB = (root.TKB = root.TKB || {});
 
 const { S, UI, $, Bus, cur, hueFor } = TKB.state;
 const { DAY_S, DAY_F, PERIODS, EVENING_START, esc, pad2, fmtMin, weeksOverlap, shortWeekTag } = TKB.utils;
-const { hideTooltip } = TKB.motion;
+const { hideTooltip, isMobileViewport, updateSegThumb } = TKB.motion;
 
 function weekDate(thu, w){
   const d0 = S.opts.semDate; if(!d0) return null;
@@ -54,25 +54,28 @@ function renderTotalCountBadge(){
   const btn = $('totalFoundNote');
   if(!btn) return;
   const loaded = S.view.length;
+  const mob = isMobileViewport();
   btn.classList.toggle('counting', !!S.exactCounting);
   if(S.quick){
     btn.textContent = 'Xem nhanh';
     return;
   }
   if(S.complete){
-    btn.textContent = 'Đủ ' + loaded.toLocaleString('vi-VN') + ' phương án';
+    btn.textContent = mob ? (loaded.toLocaleString('vi-VN') + ' PA') : ('Đủ ' + loaded.toLocaleString('vi-VN') + ' phương án');
     return;
   }
   if(S.exactCounting){
-    btn.textContent = 'Đang đếm tổng số… (tải ' + loaded.toLocaleString('vi-VN') + ')';
+    btn.textContent = mob ? 'Đang đếm…' : ('Đang đếm tổng số… (tải ' + loaded.toLocaleString('vi-VN') + ')');
     return;
   }
   if(S.exactTotal != null){
-    const pref = S.exactCapped ? '> ' : 'Tổng ';
-    btn.textContent = pref + formatBigVi(S.exactTotal) + ' phương án · duyệt top ' + loaded.toLocaleString('vi-VN');
+    const pref = S.exactCapped ? '> ' : '';
+    btn.textContent = mob
+      ? (pref + formatBigVi(S.exactTotal) + ' PA')
+      : ((S.exactCapped ? '> ' : 'Tổng ') + formatBigVi(S.exactTotal) + ' phương án · duyệt top ' + loaded.toLocaleString('vi-VN'));
     return;
   }
-  btn.textContent = loaded.toLocaleString('vi-VN') + '+ phương án';
+  btn.textContent = loaded.toLocaleString('vi-VN') + (mob ? '+ PA' : '+ phương án');
 }
 
 function populateWeeks(){
@@ -112,10 +115,10 @@ function renderResults(animateTiles = true){
   const m = e.m;
   $('metricPills').innerHTML =
     '<span class="m-item score tnum">Điểm <strong>' + e.score + '/100</strong></span>' +
-    '<span class="m-item tnum">Lên trường <strong>' + m.days + ' ngày</strong>' + (m.freeDays.length ? ' (Nghỉ ' + m.freeDays.join(', ') + ')' : '') + '</span>' +
+    '<span class="m-item tnum"><strong>' + m.days + ' ngày</strong>' + (m.freeDays.length ? ' <span class="m-hide-mob">(Nghỉ ' + m.freeDays.join(', ') + ')</span>' : '') + '</span>' +
     '<span class="m-item ' + (m.gap === 0 ? 'good' : '') + ' tnum">Trống <strong>' + (m.gap / 60).toFixed(1) + 'g</strong></span>' +
-    '<span class="m-item tnum">Tiết 1: <strong>' + m.early + '</strong> · Muộn: <strong>' + m.late + '</strong></span>' +
-    '<span class="m-item ' + ((m.walkN + m.fresh) > 0 ? 'warn' : 'good') + ' tnum">Lưu ý: <strong>' + m.walkN + '</strong> chạy tòa · <strong>' + m.fresh + '</strong> K' + S.maxK + '</span>';
+    '<span class="m-item m-hide-mob tnum">Tiết 1: <strong>' + m.early + '</strong> · Muộn: <strong>' + m.late + '</strong></span>' +
+    '<span class="m-item m-hide-mob ' + ((m.walkN + m.fresh) > 0 ? 'warn' : 'good') + ' tnum">Lưu ý: <strong>' + m.walkN + '</strong> chạy tòa · <strong>' + m.fresh + '</strong> K' + S.maxK + '</span>';
 
   const nt = $('noTimeStrip');
   const ntList = (e.allOpts || e.opts).filter(o => !o.sessions || !o.sessions.length);
@@ -153,12 +156,24 @@ function renderResults(animateTiles = true){
   renderCalendar(animateTiles);
 }
 
-/* Mobile Day-View Card Timeline (T2..CN with swipe gesture!) */
+function fmtDurShort(mins){
+  const h = Math.floor(mins / 60), m = mins % 60;
+  if(!h) return m + 'p';
+  return m ? (h + 'g' + pad2(m)) : (h + 'g');
+}
+
+/* Mobile Day-View Card Timeline (Apple Calendar iOS style + swipe gesture!) */
 function renderMobileDayView(sess, days){
-  const strip = $('mobileDayPills'), listEl = $('mobileDayList'), modeBtn = $('calViewModeBtn');
+  const strip = $('mobileDayPills'), listEl = $('mobileDayList');
   if(!strip || !listEl) return;
-  document.body.setAttribute('data-cal-view', S.calViewMode || 'day');
-  if(modeBtn) modeBtn.textContent = (S.calViewMode === 'week') ? 'Theo ngày' : 'Cả tuần';
+  const mode = (S.calViewMode === 'week') ? 'week' : 'day';
+  document.body.setAttribute('data-cal-view', mode);
+
+  const seg = $('calModeSeg');
+  if(seg){
+    seg.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    updateSegThumb(seg, true);
+  }
 
   if(!days.includes(S.mobileDay)) S.mobileDay = days.find(d => sess.some(s => s.thu === d)) || days[0];
 
@@ -178,9 +193,17 @@ function renderMobileDayView(sess, days){
   });
 
   if(!daySess.length){
-    cards += '<div class="mday-empty"><strong>' + DAY_F[S.mobileDay] + '</strong> không có tiết học nào.<br><span style="font-size:12.5px">Vuốt sang trái/phải để xem các ngày khác.</span></div>';
+    cards += '<div class="mday-empty"><strong>' + DAY_F[S.mobileDay] + '</strong> — Trống lịch cả ngày.<br><span style="font-size:12.5px">Vuốt sang trái/phải hoặc chọn thứ bên trên để xem ngày khác.</span></div>';
   } else {
-    cards += daySess.map((s, idx) => {
+    let addedLunch = false;
+    const hasAm = daySess.some(s => s.start < 720);
+    const hasPm = daySess.some(s => s.start >= 720);
+
+    daySess.forEach((s, idx) => {
+      if(hasAm && hasPm && !addedLunch && s.start >= 720){
+        addedLunch = true;
+        cards += '<div class="mday-lunch">Nghỉ trưa · 11:45 – 12:30</div>';
+      }
       const evIdx = UI.calSessions.indexOf(s);
       const badges = [];
       if(D.warnTags && s.fresh) badges.push('<span class="ev-warn-tag fresh">K' + S.maxK + '</span>');
@@ -188,17 +211,24 @@ function renderMobileDayView(sess, days){
       if(D.type) badges.push('<span class="ev-type">' + esc(s.loai) + '</span>');
       const wTag = shortWeekTag(s.weeks);
       const cls = ['mday-card', s.locked ? 'locked' : '', UI.optPreviewDiffCodes.has(s.reg) ? 'opt-diff' : ''].filter(Boolean).join(' ');
-      return '<button type="button" class="' + cls + '" data-ev="' + evIdx + '" data-reg="' + esc(s.reg) + '" style="--h:' + hueFor(s.hp, s.loai) + ';animation-delay:' + (idx * 25) + 'ms">' +
-        '<div class="mday-top"><span class="tnum">' + fmtMin(s.start) + ' – ' + fmtMin(s.end) + (wTag ? ' · ' + esc(wTag) : '') + '</span><span class="ev-badges">' + badges.join('') + '</span></div>' +
-        '<div class="mday-title">' + (s.locked ? '• ' : '') + esc(s.ten) + '</div>' +
-        '<div class="mday-meta">' +
-          '<span class="mono" style="font-weight:700">' + esc(s.maLop) + '</span>' +
-          '<span>' + esc(s.hp) + '</span>' +
-          '<span>Phòng: <strong>' + esc(s.phong || 'TBA') + '</strong></span>' +
+      cards += '<div class="mday-row" style="animation-delay:' + (idx * 22) + 'ms">' +
+        '<div class="mday-timecol tnum">' +
+          '<strong>' + fmtMin(s.start) + '</strong>' +
+          '<span>' + fmtMin(s.end) + '</span>' +
+          '<em>' + fmtDurShort(s.end - s.start) + '</em>' +
         '</div>' +
-        (D.note && s.ghiChu ? '<div style="font-size:12px;opacity:.8;font-style:italic">' + esc(s.ghiChu) + '</div>' : '') +
-      '</button>';
-    }).join('');
+        '<button type="button" class="' + cls + '" data-ev="' + evIdx + '" data-reg="' + esc(s.reg) + '" style="--h:' + hueFor(s.hp, s.loai) + '">' +
+          '<div class="mday-top"><span class="mday-title">' + (s.locked ? '• ' : '') + esc(s.ten) + '</span><span class="ev-badges">' + badges.join('') + '</span></div>' +
+          '<div class="mday-meta">' +
+            '<span class="mday-pill">' + esc(s.phong || 'Chưa xếp phòng') + '</span>' +
+            '<span class="mday-pill mono">' + esc(s.maLop) + '</span>' +
+            '<span style="font-weight:600">' + esc(s.hp) + '</span>' +
+            (wTag ? '<span>· ' + esc(wTag) + '</span>' : '') +
+          '</div>' +
+          (D.note && s.ghiChu ? '<div style="font-size:12px;opacity:.8;font-style:italic">' + esc(s.ghiChu) + '</div>' : '') +
+        '</button>' +
+      '</div>';
+    });
   }
   listEl.innerHTML = cards;
 }
@@ -210,24 +240,27 @@ function renderCalendar(animateTiles = true){
   const sess = wk === 'ALL' ? e.sessions : e.sessions.filter(s => !s.weeks.size || s.weeks.has(+wk));
   UI.calSessions = sess;
 
+  const isMob = isMobileViewport();
   const hasSun = sess.some(s => s.thu === 8) || S.busy.some(b => b.thu === 8);
   const days = hasSun ? [2,3,4,5,6,7,8] : [2,3,4,5,6,7];
   const T0 = 390; let T1 = 1065;
   sess.forEach(s => { if(s.end + 18 > T1) T1 = s.end + 18; });
   S.busy.forEach(b => { if(b.end + 18 > T1) T1 = b.end + 18; });
 
-  const PX = 1.02 * (S.disp.zoom / 100);
+  const timeColW = isMob ? 34 : 68;
+  const PX = (isMob ? 0.78 : 1.02) * (S.disp.zoom / 100);
   const H = Math.round((T1 - T0) * PX);
   UI.calGeo = {T0, T1, PX, days};
-  const tpl = '68px repeat(' + days.length + ',minmax(0,1fr))';
+  const tpl = timeColW + 'px repeat(' + days.length + ',minmax(0,1fr))';
   const busyDays = new Set(sess.map(s => s.thu));
 
   const hd = $('calHeader');
   hd.style.gridTemplateColumns = tpl;
-  hd.innerHTML = '<div class="cal-hcell" style="color:var(--text-3);font-size:12px">Tiết</div>' +
+  hd.innerHTML = '<div class="cal-hcell" style="color:var(--text-3);font-size:' + (isMob ? '10px' : '12px') + '">' + (isMob ? 'Giờ' : 'Tiết') + '</div>' +
     days.map(d => {
       const dt = wk !== 'ALL' ? weekDate(d, +wk) : null;
-      return '<div class="cal-hcell ' + (busyDays.has(d) ? '' : 'free') + '">' + DAY_F[d] +
+      return '<div class="cal-hcell ' + (busyDays.has(d) ? '' : 'free') + '">' +
+        '<span class="day-full">' + DAY_F[d] + '</span><span class="day-short">' + DAY_S[d] + '</span>' +
         (dt ? '<small>' + pad2(dt.getDate()) + '/' + pad2(dt.getMonth() + 1) + '</small>' : (!busyDays.has(d) ? '<small>Nghỉ</small>' : '')) + '</div>';
     }).join('');
 
@@ -240,46 +273,52 @@ function renderCalendar(animateTiles = true){
 
   const D = S.disp;
   let animIdx = 0;
+  const gutter = isMob ? 1.5 : 4;
   days.forEach(d => {
     html += '<div class="day-col" data-day="' + d + '" style="height:' + H + 'px">' +
       per.map(p => '<div class="g-line" style="top:' + Math.round((p[1] - T0) * PX) + 'px"></div>').join('') +
-      '<div class="lunch-row" style="top:' + lt + 'px;height:' + lh + 'px">Nghỉ trưa 11:45 – 12:30</div>';
+      '<div class="lunch-row" style="top:' + lt + 'px;height:' + lh + 'px"></div>';
 
     if(S.rest.has(d + '-S')){
-      html += '<div class="rest-band" data-act="calToggleRest" data-key="' + d + '-S" title="Nhấn để bỏ nghỉ sáng ' + DAY_F[d] + '" style="top:0;height:' + lt + 'px"><span>Nghỉ sáng</span></div>';
+      html += '<div class="rest-band" data-act="calToggleRest" data-key="' + d + '-S" title="Nhấn để bỏ nghỉ sáng ' + DAY_F[d] + '" style="top:0;height:' + lt + 'px"><span>' + (isMob ? 'Nghỉ' : 'Nghỉ sáng') + '</span></div>';
     } else {
       html += '<div class="rest-slot" data-act="calToggleRest" data-key="' + d + '-S" title="Nhấn để chặn nghỉ sáng ' + DAY_F[d] + '" style="top:0;height:' + lt + 'px"><span>+ Nghỉ sáng</span></div>';
     }
     const cTop = lt + lh, cH = Math.round((Math.min(EVENING_START, T1) - 750) * PX);
     if(S.rest.has(d + '-C')){
-      html += '<div class="rest-band" data-act="calToggleRest" data-key="' + d + '-C" title="Nhấn để bỏ nghỉ chiều ' + DAY_F[d] + '" style="top:' + cTop + 'px;height:' + cH + 'px"><span>Nghỉ chiều</span></div>';
+      html += '<div class="rest-band" data-act="calToggleRest" data-key="' + d + '-C" title="Nhấn để bỏ nghỉ chiều ' + DAY_F[d] + '" style="top:' + cTop + 'px;height:' + cH + 'px"><span>' + (isMob ? 'Nghỉ' : 'Nghỉ chiều') + '</span></div>';
     } else {
       html += '<div class="rest-slot" data-act="calToggleRest" data-key="' + d + '-C" title="Nhấn để chặn nghỉ chiều ' + DAY_F[d] + '" style="top:' + cTop + 'px;height:' + cH + 'px"><span>+ Nghỉ chiều</span></div>';
     }
     if(T1 > EVENING_START + 10){
       const eTop = Math.round((EVENING_START - T0) * PX), eH = H - eTop;
       if(S.rest.has(d + '-T')){
-        html += '<div class="rest-band" data-act="calToggleRest" data-key="' + d + '-T" title="Nhấn để bỏ nghỉ tối ' + DAY_F[d] + '" style="top:' + eTop + 'px;height:' + eH + 'px"><span>Nghỉ tối</span></div>';
+        html += '<div class="rest-band" data-act="calToggleRest" data-key="' + d + '-T" title="Nhấn để bỏ nghỉ tối ' + DAY_F[d] + '" style="top:' + eTop + 'px;height:' + eH + 'px"><span>' + (isMob ? 'Nghỉ' : 'Nghỉ tối') + '</span></div>';
       } else {
         html += '<div class="rest-slot" data-act="calToggleRest" data-key="' + d + '-T" title="Nhấn để chặn nghỉ tối ' + DAY_F[d] + '" style="top:' + eTop + 'px;height:' + eH + 'px"><span>+ Nghỉ tối</span></div>';
       }
     }
 
     S.busy.filter(b => b.thu === d).forEach(b => {
-      html += '<div class="busy-tile" style="top:' + Math.round((b.start - T0) * PX) + 'px;height:' + Math.max(24, Math.round((b.end - b.start) * PX)) + 'px">' +
-        '<strong>' + esc(b.label || 'Lịch bận') + '</strong> · ' + fmtMin(b.start) + '–' + fmtMin(b.end) + '</div>';
+      html += '<div class="busy-tile" style="top:' + Math.round((b.start - T0) * PX) + 'px;height:' + Math.max(22, Math.round((b.end - b.start) * PX)) + 'px">' +
+        '<strong>' + esc(b.label || 'Bận') + '</strong>' + (isMob ? '' : (' · ' + fmtMin(b.start) + '–' + fmtMin(b.end))) + '</div>';
     });
 
     pack(sess.filter(s => s.thu === d)).forEach(it => {
       const s = it.s;
       const top = Math.round((s.start - T0) * PX);
-      const h = Math.max(38, Math.round((s.end - s.start) * PX) - 2);
+      const h = Math.max(isMob ? 30 : 38, Math.round((s.end - s.start) * PX) - 2);
       const w = 100 / it.n;
-      const subParts = [];
-      if(D.time) subParts.push(fmtMin(s.start) + '–' + fmtMin(s.end));
-      if(D.room) subParts.push(s.phong || 'Chưa xếp');
       const wTag = shortWeekTag(s.weeks);
-      if((D.weeks || it.n > 1) && wTag) subParts.push(wTag);
+      const subParts = [];
+      if(isMob){
+        if(D.room) subParts.push(s.phong || 'TBA');
+        if(wTag) subParts.push(wTag);
+      } else {
+        if(D.time) subParts.push(fmtMin(s.start) + '–' + fmtMin(s.end));
+        if(D.room) subParts.push(s.phong || 'Chưa xếp');
+        if((D.weeks || it.n > 1) && wTag) subParts.push(wTag);
+      }
 
       const delay = animateTiles ? (Math.min(animIdx++, 6) * 8) + 'ms' : '0ms';
       const animStyle = animateTiles ? '' : 'animation:none;';
@@ -300,15 +339,22 @@ function renderCalendar(animateTiles = true){
         UI.optPreviewDiffCodes.has(s.reg) ? 'opt-diff' : ''
       ].filter(Boolean).join(' ');
 
-      html += '<button type="button" class="' + tileCls + '" data-ev="' + UI.calSessions.indexOf(s) + '" data-reg="' + esc(s.reg) + '" style="' + animStyle + '--d:' + delay + ';--h:' + hueFor(s.hp, s.loai) + ';top:' + top + 'px;height:' + h + 'px;left:calc(' + (it.col * w) + '% + 4px);width:calc(' + w + '% - 8px)">' +
-        '<span class="ev-title"' + (h < 82 ? ' style="-webkit-line-clamp:1"' : '') + '>' + (s.locked ? '• ' : '') + esc(s.ten) + '</span>' +
-        (subParts.length ? '<span class="ev-sub tnum">' + esc(subParts.join(' · ')) + '</span>' : '') +
-        (D.note && s.ghiChu && h >= 90 ? '<span class="ev-note">' + esc(s.ghiChu) + '</span>' : '') +
-        ((D.code || D.hp || badges.length) && h >= 52 ? '<span class="ev-foot"><span>' + (D.code ? esc(s.maLop) : '') + (D.code && D.hp ? ' · ' : '') + (D.hp ? esc(s.hp) : '') + '</span>' + (badges.length ? '<span class="ev-badges">' + badges.join('') + '</span>' : '') + '</span>' : '') +
+      const footText = isMob
+        ? (D.hp ? esc(s.hp) : (D.code ? esc(s.maLop) : ''))
+        : ((D.code ? esc(s.maLop) : '') + (D.code && D.hp ? ' · ' : '') + (D.hp ? esc(s.hp) : ''));
+
+      html += '<button type="button" class="' + tileCls + '" data-ev="' + UI.calSessions.indexOf(s) + '" data-reg="' + esc(s.reg) + '" style="' + animStyle + '--d:' + delay + ';--h:' + hueFor(s.hp, s.loai) + ';top:' + top + 'px;height:' + h + 'px;left:calc(' + (it.col * w) + '% + ' + gutter + 'px);width:calc(' + w + '% - ' + (gutter * 2) + 'px)">' +
+        '<span class="ev-title"' + (h < (isMob ? 56 : 82) ? ' style="-webkit-line-clamp:2"' : '') + '>' + (s.locked ? '• ' : '') + esc(s.ten) + '</span>' +
+        (subParts.length && (!isMob || h >= 48) ? '<span class="ev-sub tnum">' + esc(subParts.join(' · ')) + '</span>' : '') +
+        (!isMob && D.note && s.ghiChu && h >= 90 ? '<span class="ev-note">' + esc(s.ghiChu) + '</span>' : '') +
+        ((footText || (!isMob && badges.length)) && h >= (isMob ? 64 : 52) ? '<span class="ev-foot"><span>' + footText + '</span>' + (badges.length ? '<span class="ev-badges">' + badges.join('') + '</span>' : '') + '</span>' : '') +
       '</button>';
     });
     html += '</div>';
   });
+
+  // Single centered full-span lunch label (no ugly repeated wrapped text!)
+  html += '<div class="lunch-overlay" style="left:' + timeColW + 'px;top:' + lt + 'px;height:' + lh + 'px"><span>Nghỉ trưa · 11:45 – 12:30</span></div>';
 
   const body = $('calBody');
   body.style.gridTemplateColumns = tpl;
