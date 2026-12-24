@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <!-- iOS 26 Dark Mode Liquid Glass Base -->
+    <linearGradient id="darkBg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#292B36"/>
+      <stop offset="52%" stop-color="#181921"/>
+      <stop offset="100%" stop-color="#0E0F14"/>
+    </linearGradient>
+    <radialGradient id="darkGlow" cx="170" cy="110" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4262" stop-opacity="0.26"/>
+      <stop offset="58%" stop-color="#0A84FF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="darkOuterRim" x1="36" y1="20" x2="476" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36"/>
+      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="70%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#FF6B84" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="darkCard" x1="104" y1="120" x2="408" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#353847" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#21232D" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="darkCardRim" x1="92" y1="120" x2="420" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="darkHero" x1="126" y1="224" x2="236" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4563"/>
+      <stop offset="100%" stop-color="#C81E39"/>
+    </linearGradient>
+    <linearGradient id="darkBlue" x1="252" y1="224" x2="386" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#389CFF"/>
+      <stop offset="100%" stop-color="#0A76E8"/>
+    </linearGradient>
+    <filter id="dShadow" x="-14%" y="-12%" width="128%" height="132%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+    <clipPath id="dSquircle">
+      <rect x="8" y="8" width="496" height="496" rx="114"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#dSquircle)">
+    <rect x="8" y="8" width="496" height="496" fill="url(#darkBg)"/>
+    <rect x="8" y="8" width="496" height="496" fill="url(#darkGlow)"/>
+  </g>
+  <rect x="11" y="11" width="490" height="490" rx="111" stroke="url(#darkOuterRim)" stroke-width="5"/>
+
+  <g filter="url(#dShadow)">
+    <rect x="90" y="122" width="332" height="296" rx="58" fill="url(#darkCard)"/>
+    <path d="M90 180C90 147.967 115.967 122 148 122H364C396.033 122 422 147.967 422 180V198H90V180Z" fill="#FF3B5C" fill-opacity="0.18"/>
+    <line x1="90" y1="198" x2="422" y2="198" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2.5"/>
+    <rect x="92" y="124" width="328" height="292" rx="56" stroke="url(#darkCardRim)" stroke-width="4"/>
+  </g>
+
+  <rect x="166" y="88" width="28" height="68" rx="14" fill="#FF4B69"/>
+  <rect x="168" y="90" width="24" height="64" rx="12" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2"/>
+  <rect x="318" y="88" width="28" height="68" rx="14" fill="#FF4B69"/>
+  <rect x="320" y="90" width="24" height="64" rx="12" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2"/>
+
+  <g fill="#FFFFFF" fill-opacity="0.28">
+    <rect x="132" y="168" width="34" height="8" rx="4"/>
+    <rect x="184" y="168" width="34" height="8" rx="4"/>
+    <rect x="236" y="168" width="40" height="8" rx="4" fill="#FF6B84" fill-opacity="0.85"/>
+    <rect x="294" y="168" width="34" height="8" rx="4"/>
+    <rect x="346" y="168" width="34" height="8" rx="4"/>
+  </g>
+
+  <rect x="126" y="224" width="110" height="106" rx="24" fill="url(#darkHero)"/>
+  <rect x="128" y="226" width="106" height="102" rx="22" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="2.5"/>
+  <rect x="146" y="248" width="54" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.94"/>
+  <rect x="146" y="270" width="70" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.54"/>
+
+  <rect x="252" y="224" width="134" height="66" rx="22" fill="url(#darkBlue)"/>
+  <rect x="254" y="226" width="130" height="62" rx="20" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="2.5"/>
+  <rect x="272" y="246" width="72" height="11" rx="5.5" fill="#FFFFFF" fill-opacity="0.94"/>
+  <rect x="272" y="265" width="46" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.54"/>
+
+  <rect x="126" y="346" width="110" height="42" rx="16" fill="#FFFFFF" fill-opacity="0.09"/>
+  <rect x="144" y="362" width="56" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.36"/>
+
+  <rect x="252" y="306" width="134" height="82" rx="22" fill="#FFFFFF" fill-opacity="0.09"/>
+  <rect x="272" y="328" width="74" height="11" rx="5.5" fill="#FFFFFF" fill-opacity="0.46"/>
+  <rect x="272" y="350" width="92" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.24"/>
+</svg>

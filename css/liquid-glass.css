@@ -1,0 +1,499 @@
+/* ==========================================================================
+   LIQUID GLASS 3.1 — TRUE iOS 26 OPTICAL MATERIAL, INTERACTIVE SWITCHES,
+   REFRACTIVE SLIDERS, FLOATING GLASS MENUS & SPRING SCENE PHYSICS
+   Cross-platform (Windows / Android / Linux / macOS / iOS) at 60/120fps!
+   ========================================================================== */
+
+/* ==========================================================================
+   1. ENHANCED CRYSTAL LIQUID GLASS DEPTH (Apple iOS 26 Clear Optical Rim)
+   ========================================================================== */
+.glass-capsule,
+.lg-union,
+.seg.glass-seg{
+  box-shadow:
+    inset 0 1.5px 1px rgba(255,255,255,.90),
+    inset 1px 0 1.5px rgba(255,255,255,.45),
+    inset 0 -1.5px 2px rgba(255,255,255,.42),
+    inset 0 -0.5px 0.5px rgba(15,23,42,.10),
+    0 8px 24px rgba(15,23,42,.085),
+    0 2px 5px rgba(15,23,42,.045);
+}
+[data-theme="dark"] .glass-capsule,
+[data-theme="dark"] .lg-union,
+[data-theme="dark"] .seg.glass-seg{
+  box-shadow:
+    inset 0 1.5px 1px rgba(255,255,255,.22),
+    inset 1px 0 1.5px rgba(255,255,255,.08),
+    inset 0 -1.5px 2px rgba(148,198,255,.12),
+    inset 0 -0.5px 0.5px rgba(0,0,0,.45),
+    0 10px 28px rgba(0,0,0,.46),
+    0 2px 6px rgba(0,0,0,.32);
+}
+
+/* Interactive Gelatinous Liquid Spring Feedback on Glass Controls */
+.glass-capsule:active:not(:disabled){transform:scale(.952);transition-duration:.14s}
+.lg-item:active:not(:disabled){transform:scale(.91);transition-duration:.12s}
+
+/* Real Physics-Sampled Spring Curves for Sliding Segment & Floating Dock Lenses */
+.seg .seg-thumb{
+  transition:
+    transform .46s var(--spring-snappy),
+    width .44s var(--spring-snappy),
+    opacity .2s var(--ease-ios),
+    background .22s var(--ease-ios),
+    box-shadow .24s var(--ease-ios);
+}
+.seg .seg-thumb.morphing{
+  background:var(--lg-droplet-bg) !important;
+  backdrop-filter:blur(4px) saturate(190%) brightness(1.06);
+  -webkit-backdrop-filter:blur(4px) saturate(190%) brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255,255,255,.95),
+    inset 0 -1.5px 1.5px rgba(255,255,255,.55),
+    0 6px 20px rgba(0,122,255,.16);
+}
+[data-theme="dark"] .seg .seg-thumb.morphing{
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255,255,255,.38),
+    inset 0 -1.5px 1.5px rgba(148,205,255,.24),
+    0 6px 20px rgba(10,132,255,.28);
+}
+.mtab-thumb{
+  transition:
+    transform .52s var(--spring-bouncy),
+    width .46s var(--spring-snappy),
+    opacity .2s var(--ease-ios),
+    background .22s var(--ease-ios),
+    box-shadow .24s var(--ease-ios);
+}
+.mtab-thumb.morphing{
+  background:var(--lg-droplet-bg) !important;
+  backdrop-filter:blur(5px) saturate(200%) brightness(1.07);
+  -webkit-backdrop-filter:blur(5px) saturate(200%) brightness(1.07);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255,255,255,.96),
+    inset 0 -1.5px 2px rgba(255,255,255,.58),
+    0 8px 22px rgba(0,122,255,.18);
+}
+
+/* ==========================================================================
+   2. AUTHENTIC iOS 26 LIQUID GLASS SWITCH (HOLLOW REFRACTIVE DROPLET LENS!)
+   Matches Apple iOS 26 UISwitch: elongated capsule knob that expands into a
+   crystal-clear refractive glass droplet exposing the green track underneath!
+   ========================================================================== */
+.switch{
+  width:54px;height:30px;
+  touch-action:none;
+  user-select:none;-webkit-user-select:none;
+}
+.switch i{
+  background:rgba(120,120,128,.22);
+  box-shadow:inset 0 1px 3px rgba(15,23,42,.12), inset 0 0 0 0.5px rgba(15,23,42,.06);
+  transition:background-color .3s var(--ease-ios), box-shadow .3s var(--ease-ios);
+  overflow:visible;
+}
+[data-theme="dark"] .switch i{
+  background:rgba(120,120,128,.34);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.38), inset 0 0 0 0.5px rgba(255,255,255,.06);
+}
+/* Hide old pseudo-element knob once JS upgrades switch to physical glass lens knob */
+.switch.lg-sw-ready i::after{display:none!important}
+
+/* Fallback CSS-only iOS 26 elongated pill knob (before JS upgrades) */
+.switch:not(.lg-sw-ready) i::after{
+  top:3px;left:3px;width:30px;height:24px;
+  transition:transform .46s var(--spring-bouncy), width .24s var(--ease-ios), background .22s;
+}
+.switch:not(.lg-sw-ready) input:checked + i::after{transform:translateX(18px)}
+.switch:not(.lg-sw-ready):active i::after{
+  width:36px;height:28px;top:1px;
+  background:var(--lg-droplet-bg);
+  box-shadow:inset 0 1.5px 1.5px rgba(255,255,255,.95), inset 0 -1.5px 1.5px rgba(255,255,255,.55), 0 5px 16px rgba(0,0,0,.20);
+}
+.switch:not(.lg-sw-ready):active input:checked + i::after{transform:translateX(12px)}
+
+/* Physical Liquid Glass Switch Knob (.sw-knob) */
+.switch .sw-knob{
+  position:absolute;top:3px;left:3px;
+  width:30px;height:24px;border-radius:99px;
+  background:linear-gradient(180deg,#ffffff 0%,#f5f7fb 100%);
+  box-shadow:
+    0 2.5px 7px rgba(15,23,42,.20),
+    0 0.5px 1.5px rgba(15,23,42,.10),
+    inset 0 1px 0.5px rgba(255,255,255,.98);
+  pointer-events:none;z-index:1;
+  transform:translate3d(var(--sw-x,0px),0,0) scale(1);
+  transition:
+    transform .48s var(--spring-bouncy),
+    background .2s var(--ease-ios),
+    box-shadow .22s var(--ease-ios),
+    backdrop-filter .2s var(--ease-ios);
+  will-change:transform;
+}
+.switch .sw-knob::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;
+  background:var(--lg-rim-bright);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  opacity:0;transition:opacity .18s var(--ease-ios);
+  pointer-events:none;
+}
+.switch input:checked + i{
+  background:var(--green-vivid);
+  box-shadow:inset 0 1px 3px rgba(12,90,34,.18), inset 0 0 0 0.5px rgba(255,255,255,.16);
+}
+.switch input:checked + i .sw-knob{
+  --sw-x:18px;
+}
+
+/* THE iOS 26 SIGNATURE GLASS DROPLET LENS STATE (Press / Drag / Toggle Flash) */
+.switch.is-glass .sw-knob{
+  transform:translate3d(var(--sw-x,0px),0,0) scale(1.26,1.22);
+  background:var(--lg-droplet-bg);
+  backdrop-filter:blur(1.5px) saturate(195%) brightness(1.07);
+  -webkit-backdrop-filter:blur(1.5px) saturate(195%) brightness(1.07);
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.96),
+    inset 0 -2px 2.5px rgba(255,255,255,.60),
+    inset 2px 0 3px rgba(15,23,42,.10),
+    inset -2px 0 3px rgba(255,255,255,.45),
+    0 6px 18px rgba(15,23,42,.22),
+    0 1.5px 4px rgba(15,23,42,.12);
+}
+.switch.is-glass .sw-knob::after{opacity:1}
+/* Chromatic green internal rim bounce when switch track is green underneath! */
+.switch.is-glass.is-on .sw-knob{
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.96),
+    inset 0 -2px 3px rgba(140,255,172,.78),
+    inset 0 0 0 1.25px rgba(52,199,89,.52),
+    inset 2px 0 4px rgba(36,138,61,.30),
+    0 7px 20px rgba(24,138,56,.26),
+    0 1.5px 4px rgba(15,23,42,.12);
+}
+.switch.is-dragging .sw-knob{
+  transition:background .16s var(--ease-ios), box-shadow .16s var(--ease-ios), transform .08s linear;
+}
+.switch.is-dragging i{transition:none}
+
+/* Progressive Chromium Real Convex SVG Refraction on the Glass Droplet */
+html.lg-svg-lens .switch.is-glass .sw-knob{
+  backdrop-filter:url(#lg-lens-pill) brightness(1.06) saturate(160%);
+  -webkit-backdrop-filter:url(#lg-lens-pill) brightness(1.06) saturate(160%);
+}
+
+/* ==========================================================================
+   3. AUTHENTIC iOS 26 LIQUID GLASS SLIDER (DYNAMIC FILL + REFRACTIVE DROPLET)
+   ========================================================================== */
+.lg-slider-wrap{
+  --sl-pct:50%;--sl-stretch:1;
+  position:relative;
+  display:flex;align-items:center;
+  width:100%;height:30px;
+  touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.lg-slider-wrap input[type=range]{
+  position:absolute;inset:0;width:100%;height:100%;
+  margin:0;opacity:0;cursor:pointer;z-index:3;
+}
+.lg-sl-track{
+  position:relative;width:100%;height:6px;border-radius:99px;
+  background:var(--fill-2);
+  box-shadow:inset 0 1px 2px rgba(15,23,42,.10);
+  overflow:hidden;
+  transition:height .32s var(--spring-snappy);
+}
+.lg-slider-wrap.is-active .lg-sl-track{height:8px}
+.lg-sl-fill{
+  position:absolute;top:0;left:0;bottom:0;
+  width:var(--sl-pct,50%);
+  border-radius:99px;
+  background:linear-gradient(90deg,var(--blue) 0%,#3498ff 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32);
+}
+[data-theme="dark"] .lg-sl-fill{
+  background:linear-gradient(90deg,#0a84ff 0%,#5ac8fa 100%);
+}
+.lg-sl-thumb{
+  position:absolute;top:50%;left:var(--sl-pct,50%);
+  width:32px;height:20px;border-radius:99px;
+  margin-left:-16px;margin-top:-10px;
+  background:linear-gradient(180deg,#ffffff 0%,#f4f7fc 100%);
+  box-shadow:
+    0 2.5px 8px rgba(15,23,42,.20),
+    0 0.5px 1.5px rgba(15,23,42,.12),
+    inset 0 1px 0.5px rgba(255,255,255,.98);
+  pointer-events:none;z-index:2;
+  transform:scale(1);
+  transition:
+    transform .44s var(--spring-bouncy),
+    background .2s var(--ease-ios),
+    box-shadow .22s var(--ease-ios);
+  will-change:transform,left;
+}
+.lg-sl-thumb::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;
+  background:var(--lg-rim-bright);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  opacity:0;transition:opacity .18s var(--ease-ios);
+}
+.lg-slider-wrap:hover .lg-sl-thumb{
+  transform:scale(1.06);
+  box-shadow:0 4px 12px rgba(15,23,42,.22), inset 0 1px 0.5px rgba(255,255,255,.98);
+}
+/* Active Grabbed Slider Thumb -> Translucent Convex Liquid Glass Droplet */
+.lg-slider-wrap.is-active .lg-sl-thumb{
+  transform:scale(1.28,1.26) scaleX(var(--sl-stretch,1));
+  background:var(--lg-droplet-bg);
+  backdrop-filter:blur(1.5px) saturate(200%) brightness(1.08);
+  -webkit-backdrop-filter:blur(1.5px) saturate(200%) brightness(1.08);
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.98),
+    inset 0 -2px 3px rgba(120,192,255,.72),
+    inset 0 0 0 1.2px rgba(0,122,255,.42),
+    0 8px 22px rgba(0,122,255,.22),
+    0 2px 6px rgba(15,23,42,.14);
+}
+.lg-slider-wrap.is-active .lg-sl-thumb::after{opacity:1}
+html.lg-svg-lens .lg-slider-wrap.is-active .lg-sl-thumb{
+  backdrop-filter:url(#lg-lens-pill) brightness(1.06) saturate(165%);
+  -webkit-backdrop-filter:url(#lg-lens-pill) brightness(1.06) saturate(165%);
+}
+/* Floating Liquid Glass Value Pill above Active Slider */
+.lg-sl-tip{
+  position:absolute;left:var(--sl-pct,50%);bottom:calc(100% + 7px);
+  transform:translate3d(-50%,6px,0) scale(.84);
+  padding:3px 9px;border-radius:99px;
+  background:var(--lg-menu-bg);
+  backdrop-filter:var(--glass-blur-sm);-webkit-backdrop-filter:var(--glass-blur-sm);
+  border:0.5px solid var(--rim-outer);
+  box-shadow:var(--specular), 0 8px 20px rgba(15,23,42,.14);
+  font-size:11.5px;font-weight:700;color:var(--blue);white-space:nowrap;
+  opacity:0;pointer-events:none;z-index:10;
+  transition:opacity .16s var(--ease-ios), transform .36s var(--spring-snappy);
+}
+.lg-slider-wrap.is-active .lg-sl-tip{
+  opacity:1;transform:translate3d(-50%,0,0) scale(1);
+}
+
+/* ==========================================================================
+   4. UNIVERSAL iOS 26 LIQUID GLASS FLOATING DROPDOWN MENUS
+   Replaces ugly Windows/Android OS <select> popups everywhere! (Image 5)
+   ========================================================================== */
+.lg-sel-wrap{
+  position:relative;
+  display:inline-flex;align-items:center;
+  min-width:0;max-width:100%;
+}
+.lg-sel-wrap.full{display:flex;width:100%}
+.lg-sel-wrap > select.lg-sel-native{
+  position:absolute !important;
+  inset:0;width:100% !important;height:100% !important;
+  opacity:0 !important;pointer-events:none !important;
+  margin:0 !important;padding:0 !important;border:0 !important;
+  min-width:0 !important;max-width:none !important;
+}
+.lg-sel-trigger{
+  position:relative;overflow:hidden;
+  display:inline-flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;height:40px;padding:0 12px 0 13px;border-radius:12px;
+  border:0.5px solid var(--sep-strong);
+  background:var(--surface);color:var(--text);
+  font-size:14.5px;font-weight:500;text-align:left;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.70), 0 1px 2px rgba(15,23,42,.04);
+  transition:transform .2s var(--spring-snappy), border-color .16s, background-color .16s, box-shadow .2s;
+}
+[data-theme="dark"] .lg-sel-trigger{
+  background:rgba(255,255,255,.075);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+}
+.lg-sel-trigger.sm{
+  height:34px;padding:0 10px 0 12px;border-radius:980px;
+  font-size:13px;font-weight:600;gap:6px;
+}
+.lg-sel-trigger:hover{
+  border-color:var(--blue);
+  background:var(--surface-2);
+}
+[data-theme="dark"] .lg-sel-trigger:hover{background:rgba(255,255,255,.11)}
+.lg-sel-trigger:active{transform:scale(.965)}
+.lg-sel-trigger[aria-expanded="true"]{
+  border-color:var(--blue);
+  box-shadow:0 0 0 3.5px var(--blue-tint);
+}
+.lg-sel-label{
+  min-width:0;flex:1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.lg-sel-chev{
+  flex-shrink:0;color:var(--text-3);
+  transition:transform .34s var(--spring-snappy), color .18s;
+}
+.lg-sel-trigger[aria-expanded="true"] .lg-sel-chev{
+  transform:rotate(180deg);color:var(--blue);
+}
+
+/* Floating Portaled iOS 26 Liquid Glass Menu (Image 5 Crystal Refraction!) */
+.lg-menu{
+  position:fixed;z-index:980;
+  min-width:176px;max-width:min(320px,calc(100vw - 20px));
+  max-height:min(340px,calc(100dvh - 32px));
+  padding:6px;border-radius:24px;
+  background:var(--lg-menu-bg);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  border:0.5px solid var(--rim-outer);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255,255,255,.94),
+    inset 1px 0 1.5px rgba(255,255,255,.48),
+    inset 0 -1.5px 2px rgba(255,255,255,.42),
+    0 24px 64px rgba(15,23,42,.20),
+    0 5px 16px rgba(15,23,42,.08);
+  overflow:hidden;
+  opacity:0;
+  transform:translate3d(0,-8px,0) scale(.88);
+  will-change:transform,opacity;
+  transition:
+    opacity .16s var(--ease-exit),
+    transform .18s var(--ease-exit);
+}
+[data-theme="dark"] .lg-menu{
+  box-shadow:
+    inset 0 1.5px 1px rgba(255,255,255,.24),
+    inset 0 -1.5px 2px rgba(148,198,255,.14),
+    0 28px 72px rgba(0,0,0,.68),
+    0 6px 18px rgba(0,0,0,.42);
+}
+.lg-menu::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+  background:var(--lg-rim-bright);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  pointer-events:none;z-index:4;
+}
+.lg-menu.open{
+  opacity:1;
+  transform:translate3d(0,0,0) scale(1);
+  transition:
+    opacity .2s var(--ease-ios),
+    transform .44s var(--spring-snappy);
+}
+.lg-menu.from-bottom{transform:translate3d(0,8px,0) scale(.88)}
+.lg-menu.from-bottom.open{transform:translate3d(0,0,0) scale(1)}
+
+.lg-menu-scroll{
+  position:relative;
+  max-height:min(326px,calc(100dvh - 46px));
+  overflow-y:auto;overscroll-behavior:contain;
+  display:flex;flex-direction:column;gap:2px;
+}
+/* Sliding Liquid Glass Hover Pill inside Menu */
+.lg-menu-hl{
+  position:absolute;left:0;right:0;top:0;
+  border-radius:16px;
+  background:rgba(15,23,42,.065);
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,.65);
+  pointer-events:none;z-index:0;opacity:0;
+  transition:transform .28s var(--spring-snappy), height .24s var(--spring-snappy), opacity .14s;
+}
+[data-theme="dark"] .lg-menu-hl{
+  background:rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,.16);
+}
+.lg-menu-opt{
+  position:relative;z-index:1;
+  width:100%;border:0;background:transparent;
+  padding:9px 12px;border-radius:16px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-size:14px;font-weight:500;color:var(--text);text-align:left;
+  line-height:1.3;
+  transition:color .14s, transform .14s var(--spring-snappy);
+}
+.lg-menu-opt:active{transform:scale(.975)}
+.lg-menu-opt.sel{color:var(--blue);font-weight:600}
+.lg-menu-opt .lg-chk{
+  width:16px;height:16px;flex-shrink:0;
+  opacity:0;transform:scale(.6);
+  color:var(--blue);
+  transition:opacity .16s, transform .32s var(--spring-bouncy);
+}
+.lg-menu-opt.sel .lg-chk{opacity:1;transform:scale(1)}
+
+/* Mobile compact select trigger inside horizontal toolbar */
+@media (max-width:768px){
+  .tb-tools .lg-sel-trigger.sm{
+    height:30px;padding:0 9px 0 11px;font-size:12px;gap:5px;
+    background:var(--surface);
+  }
+  [data-theme="dark"] .tb-tools .lg-sel-trigger.sm{background:var(--surface-2)}
+  .lg-menu{border-radius:22px}
+  .lg-menu-opt{padding:10px 13px;font-size:14.5px}
+}
+
+/* ==========================================================================
+   5. iOS 26 SPRING SCENE TRANSITIONS & WORKSPACE MODAL DEPTH PARALLAX
+   ========================================================================== */
+.view.enter-neutral{animation:lgSceneFade .42s var(--spring-gentle) backwards}
+.view.enter-right{animation:lgSceneRight .44s var(--spring-gentle) backwards}
+.view.enter-left{animation:lgSceneLeft .44s var(--spring-gentle) backwards}
+@keyframes lgSceneFade{
+  from{opacity:0;transform:translate3d(0,12px,0) scale(.988)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes lgSceneRight{
+  from{opacity:0;transform:translate3d(28px,0,0) scale(.99)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes lgSceneLeft{
+  from{opacity:0;transform:translate3d(-28px,0,0) scale(.99)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+.cal-body.glide-next{animation:lgCalNext .38s var(--spring-gentle) backwards}
+.cal-body.glide-prev{animation:lgCalPrev .38s var(--spring-gentle) backwards}
+@keyframes lgCalNext{
+  from{opacity:.25;transform:translate3d(22px,0,0) scale(.994)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes lgCalPrev{
+  from{opacity:.25;transform:translate3d(-22px,0,0) scale(.994)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+
+/* Subtle iOS/macOS Modal Depth Recession when a Sheet rises above the workspace */
+.app-body{transition:transform .44s var(--spring-gentle), opacity .28s var(--ease-ios)}
+body.sheet-active .app-body{
+  transform:scale(.986);
+  opacity:.92;
+}
+.sheet.open .sheet-box{
+  transition:transform .48s var(--spring-bouncy), opacity .22s var(--ease-ios);
+}
+.popover.open{
+  transition:opacity .2s var(--ease-ios), transform .44s var(--spring-snappy), visibility 0s;
+}
+.toast{
+  animation:lgToastIn .48s var(--spring-bouncy) both;
+}
+@keyframes lgToastIn{
+  from{opacity:0;transform:translate3d(0,16px,0) scale(.88)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  body.sheet-active .app-body{transform:none;opacity:1}
+  .switch.is-glass .sw-knob,.lg-slider-wrap.is-active .lg-sl-thumb{transform:translate3d(var(--sw-x,0px),0,0) scale(1)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .switch.is-glass .sw-knob,.lg-slider-wrap.is-active .lg-sl-thumb{
+    background:var(--surface) !important;
+    backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+  }
+  .lg-menu{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+}

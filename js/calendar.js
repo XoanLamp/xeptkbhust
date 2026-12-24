@@ -82,7 +82,11 @@ function populateWeeks(){
   const e = cur(), sel = $('weekSelect'), prev = sel.value, set = new Set();
   e.sessions.forEach(s => s.weeks.forEach(w => set.add(w)));
   const ws = Array.from(set).sort((a, b) => a - b);
-  sel.innerHTML = '<option value="ALL">Tất cả tuần</option>' + ws.map(w => '<option value="' + w + '">Tuần ' + w + '</option>').join('');
+  const sig = ws.join(',');
+  if(sel.dataset.wkSig !== sig){
+    sel.dataset.wkSig = sig;
+    sel.innerHTML = '<option value="ALL">Tất cả tuần</option>' + ws.map(w => '<option value="' + w + '">Tuần ' + w + '</option>').join('');
+  }
   sel.value = (prev !== 'ALL' && set.has(+prev)) ? prev : 'ALL';
 }
 
@@ -125,9 +129,12 @@ function renderResults(animateTiles = true){
   if(ntList.length){
     nt.hidden = false;
     const hasRes = ntList.some(o => o.isReserve);
-    nt.innerHTML = '<strong style="color:var(--purple)">' + (hasRes ? 'Không cố định giờ / Bảo lưu TN:' : 'Học phần không cố định giờ:') + '</strong>' +
-      ntList.map(o => '<button type="button" class="notime-pill' + (o.isReserve ? ' reserve' : '') + '" data-act="copy" data-text="' + esc(o.maLop) + '" data-msg="Đã chép mã ' + esc(o.maLop) + ' (' + esc(o.hp) + (o.isReserve ? ' · Bảo lưu TN' : '') + ')">' +
-        esc(o.hp) + ' <span class="mono" style="color:' + (o.isReserve ? 'var(--green)' : 'var(--blue)') + '">(' + esc(o.maLop) + (o.isReserve ? ' · Bảo lưu' : '') + ')</span></button>').join('');
+    nt.innerHTML = '<strong style="color:var(--purple)">' + (hasRes ? 'Chưa cố định lịch / Bảo lưu TN:' : 'Lớp chưa có lịch cố định / Linh hoạt:') + '</strong>' +
+      ntList.map(o => {
+        const tag = o.isReserve ? ' · Bảo lưu' : (o.isTN ? ' · TN linh hoạt' : '');
+        return '<button type="button" class="notime-pill' + (o.isReserve ? ' reserve' : '') + '" data-act="copy" data-text="' + esc(o.maLop) + '" data-msg="Đã chép mã ' + esc(o.maLop) + ' (' + esc(o.hp) + tag + ')">' +
+          esc(o.hp) + ' <span class="mono" style="color:' + (o.isReserve ? 'var(--green)' : 'var(--blue)') + '">(' + esc(o.maLop) + tag + ')</span></button>';
+      }).join('');
   } else {
     nt.hidden = true;
   }

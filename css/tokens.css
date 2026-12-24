@@ -1,38 +1,56 @@
 /* ==========================================================================
-   NATIVE iOS 26 / macOS SEQUOIA LIQUID GLASS DESIGN TOKENS
+   APPLE iOS 26 / macOS TAHOE — LIQUID GLASS 3.0 DESIGN TOKENS
+   Strict Layer Hierarchy: Liquid Glass on Navigation/Controls · Solid on Content
    ========================================================================== */
 :root{
   color-scheme:light;
-  --wallpaper:#e9edf3;
-  --sky-1:rgba(255,255,255,.78);
-  --sky-2:rgba(210,224,244,.52);
-  --sky-3:rgba(222,232,240,.46);
+  /* Calm macOS Tahoe Daylight Atmospheric Canvas (provides luminous refraction light) */
+  --wallpaper:#e5ebf4;
+  --sky-1:rgba(255,255,255,.94);
+  --sky-2:rgba(186,214,250,.60);
+  --sky-3:rgba(222,212,246,.42);
+  --sky-4:rgba(196,232,240,.38);
 
-  --glass-pane:linear-gradient(180deg,rgba(255,255,255,.80) 0%,rgba(249,250,253,.70) 100%);
-  --glass-capsule:linear-gradient(180deg,rgba(255,255,255,.86) 0%,rgba(246,248,252,.68) 100%);
-  --glass-capsule-hover:linear-gradient(180deg,rgba(255,255,255,.97) 0%,rgba(250,251,254,.88) 100%);
-  --glass-popover:rgba(252,253,255,.92);
-  --glass-sheet:rgba(246,247,250,.94);
+  /* Navigation / Control Layer: True Optical Liquid Glass (.regular & clear droplet materials) */
+  --glass-pane:linear-gradient(168deg,rgba(255,255,255,.72) 0%,rgba(246,249,255,.58) 55%,rgba(240,245,254,.64) 100%);
+  --glass-capsule:linear-gradient(172deg,rgba(255,255,255,.68) 0%,rgba(244,248,255,.44) 100%);
+  --glass-capsule-hover:linear-gradient(172deg,rgba(255,255,255,.84) 0%,rgba(248,251,255,.64) 100%);
+  --glass-popover:linear-gradient(168deg,rgba(255,255,255,.74) 0%,rgba(245,248,254,.62) 100%);
+  --glass-sheet:linear-gradient(175deg,rgba(252,253,255,.92) 0%,rgba(244,247,253,.86) 100%);
+  --glass-bar:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(248,250,255,.64) 100%);
+  --glass-thumb:linear-gradient(180deg,rgba(255,255,255,.96) 0%,rgba(244,248,255,.84) 100%);
+  --lg-menu-bg:linear-gradient(165deg,rgba(255,255,255,.70) 0%,rgba(244,247,253,.56) 58%,rgba(255,255,255,.64) 100%);
+  --lg-droplet-bg:linear-gradient(155deg,rgba(255,255,255,.46) 0%,rgba(255,255,255,.06) 44%,rgba(255,255,255,.14) 76%,rgba(255,255,255,.38) 100%);
+  --lg-rim-bright:linear-gradient(135deg,rgba(255,255,255,1) 0%,rgba(255,255,255,.42) 32%,rgba(15,23,42,.06) 58%,rgba(255,255,255,.86) 100%);
+
+  /* 45-degree Fresnel Specular Glass Rim (top-left catchlight + bottom-right refraction bounce) */
+  --glass-rim-grad:linear-gradient(135deg,rgba(255,255,255,.99) 0%,rgba(255,255,255,.36) 33%,rgba(15,23,42,.05) 60%,rgba(255,255,255,.80) 100%);
+  --glass-blur:blur(28px) saturate(215%) brightness(1.04);
+  --glass-blur-sm:blur(22px) saturate(205%) brightness(1.03);
+
+  /* Content Layer: Crisp Elevated Solid Surface (NO glass-on-glass per Apple HIG) */
+  --content-pane:#ffffff;
+  --content-pane-border:rgba(15,23,42,.075);
 
   --surface:#ffffff;
-  --surface-2:#f4f5f8;
-  --surface-row-hover:rgba(0,0,0,.028);
+  --surface-2:#f4f6fa;
+  --surface-row-hover:rgba(15,23,42,.030);
 
-  --rim-outer:rgba(15,23,42,.085);
-  --rim-light:rgba(255,255,255,.92);
-  --specular:inset 0 1px 0.5px rgba(255,255,255,.96), inset 0 -0.5px 0 rgba(15,23,42,.05);
-  --shadow-pane:0 12px 36px rgba(15,23,42,.072), 0 1px 2px rgba(15,23,42,.04);
-  --shadow-capsule:0 4px 14px rgba(15,23,42,.068), 0 1px 2px rgba(15,23,42,.04);
-  --shadow-thumb:0 2px 8px rgba(15,23,42,.12), 0 0.5px 1px rgba(15,23,42,.08), inset 0 1px 0 rgba(255,255,255,.95);
-  --shadow-sheet:0 32px 80px rgba(15,23,42,.20), 0 4px 14px rgba(15,23,42,.08);
+  --rim-outer:rgba(15,23,42,.08);
+  --rim-light:rgba(255,255,255,.94);
+  --specular:inset 0 1px 0.5px rgba(255,255,255,.95), inset 0 -0.5px 0.5px rgba(15,23,42,.06);
+  --shadow-pane:0 14px 40px rgba(15,23,42,.072), 0 2px 6px rgba(15,23,42,.038);
+  --shadow-capsule:0 6px 20px rgba(15,23,42,.072), 0 1.5px 3px rgba(15,23,42,.045);
+  --shadow-thumb:0 3px 10px rgba(15,23,42,.12), 0 0.5px 1.5px rgba(15,23,42,.08), inset 0 1px 0.5px rgba(255,255,255,.98);
+  --shadow-sheet:0 34px 88px rgba(15,23,42,.22), 0 6px 18px rgba(15,23,42,.08);
 
   --text:#1d1d1f;
-  --text-2:#54545a;
+  --text-2:#52525b;
   --text-3:#86868b;
-  --sep:rgba(60,60,67,.12);
-  --sep-strong:rgba(60,60,67,.20);
-  --fill:rgba(118,118,128,.11);
-  --fill-2:rgba(118,118,128,.18);
+  --sep:rgba(60,60,67,.11);
+  --sep-strong:rgba(60,60,67,.19);
+  --fill:rgba(118,118,128,.105);
+  --fill-2:rgba(118,118,128,.175);
 
   --blue:#007aff;
   --blue-hover:#006ae0;
@@ -49,49 +67,68 @@
   --purple:#6e3fd6;
   --purple-tint:rgba(110,63,214,.12);
 
-  --cal-line:rgba(60,60,67,.08);
-  --cal-lunch:repeating-linear-gradient(-45deg,rgba(60,60,67,.018) 0 7px,rgba(60,60,67,.04) 7px 14px);
-  --cal-busy:repeating-linear-gradient(-45deg,rgba(60,60,67,.04) 0 6px,rgba(60,60,67,.09) 6px 12px);
-  --cal-rest:repeating-linear-gradient(-45deg,rgba(0,122,255,.022) 0 8px,rgba(0,122,255,.052) 8px 16px);
+  --cal-line:rgba(60,60,67,.075);
+  --cal-lunch:repeating-linear-gradient(-45deg,rgba(60,60,67,.016) 0 7px,rgba(60,60,67,.036) 7px 14px);
+  --cal-busy:repeating-linear-gradient(-45deg,rgba(60,60,67,.038) 0 6px,rgba(60,60,67,.082) 6px 12px);
+  --cal-rest:repeating-linear-gradient(-45deg,rgba(0,122,255,.020) 0 8px,rgba(0,122,255,.048) 8px 16px);
 
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI",sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   --ease-ios:cubic-bezier(.32,.72,0,1);
   --ease-spring:cubic-bezier(.16,1,.3,1);
+  --ease-liquid:cubic-bezier(.22,1.12,.36,1);
   --ease-exit:cubic-bezier(.4,0,1,1);
+  /* Exact Physics-Sampled Apple SwiftUI Damped Harmonic Springs (GPU linear() curves!) */
+  --spring-snappy:linear(0,0.011,0.044 2.2%,0.174 5%,0.659 13.2%,0.892 18.8%,1.015 24.4%,1.056 29.8%,1.045 36.2%,1.007 47.4%,0.996 58.6%,1.001 76%,1);
+  --spring-bouncy:linear(0,0.013,0.052 2.4%,0.205 5.4%,0.742 13.4%,0.985 18.4%,1.101 23.6%,1.116 28.2%,1.062 34.4%,0.996 42.6%,0.981 49.6%,1.004 62.4%,1.001 78%,1);
+  --spring-gentle:linear(0,0.008,0.032 2.4%,0.126 5.4%,0.488 13.6%,0.752 20.6%,0.906 28.4%,0.974 36.4%,1.001 46%,1.004 58%,1);
   --safe-bottom:env(safe-area-inset-bottom,0px);
   --safe-top:env(safe-area-inset-top,0px);
 }
 
 [data-theme="dark"]{
   color-scheme:dark;
-  --wallpaper:#0b0c10;
-  --sky-1:rgba(42,56,82,.26);
-  --sky-2:rgba(30,36,52,.32);
-  --sky-3:rgba(22,30,42,.24);
+  /* Deep Midnight macOS Tahoe Atmospheric Canvas */
+  --wallpaper:#080a0f;
+  --sky-1:rgba(44,78,138,.34);
+  --sky-2:rgba(76,42,108,.24);
+  --sky-3:rgba(18,62,92,.26);
+  --sky-4:rgba(34,44,68,.24);
 
-  --glass-pane:linear-gradient(180deg,rgba(38,40,46,.80) 0%,rgba(26,27,32,.78) 100%);
-  --glass-capsule:linear-gradient(180deg,rgba(54,56,64,.76) 0%,rgba(36,38,44,.72) 100%);
-  --glass-capsule-hover:linear-gradient(180deg,rgba(68,70,80,.86) 0%,rgba(48,50,58,.82) 100%);
-  --glass-popover:rgba(34,35,41,.94);
-  --glass-sheet:rgba(28,29,34,.96);
+  --glass-pane:linear-gradient(168deg,rgba(42,45,56,.68) 0%,rgba(24,26,33,.60) 60%,rgba(28,30,39,.66) 100%);
+  --glass-capsule:linear-gradient(172deg,rgba(62,67,82,.56) 0%,rgba(34,37,48,.44) 100%);
+  --glass-capsule-hover:linear-gradient(172deg,rgba(80,86,104,.72) 0%,rgba(48,52,66,.58) 100%);
+  --glass-popover:linear-gradient(168deg,rgba(44,48,60,.74) 0%,rgba(24,26,34,.68) 100%);
+  --glass-sheet:linear-gradient(175deg,rgba(34,36,44,.92) 0%,rgba(23,24,30,.90) 100%);
+  --glass-bar:linear-gradient(180deg,rgba(36,39,48,.76) 0%,rgba(24,26,33,.64) 100%);
+  --glass-thumb:linear-gradient(180deg,rgba(255,255,255,.24) 0%,rgba(255,255,255,.12) 100%);
+  --lg-menu-bg:linear-gradient(165deg,rgba(46,50,64,.72) 0%,rgba(26,28,38,.64) 60%,rgba(36,40,52,.70) 100%);
+  --lg-droplet-bg:linear-gradient(155deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.04) 45%,rgba(255,255,255,.10) 76%,rgba(160,210,255,.26) 100%);
+  --lg-rim-bright:linear-gradient(135deg,rgba(255,255,255,.54) 0%,rgba(255,255,255,.14) 34%,rgba(0,0,0,.18) 60%,rgba(148,205,255,.36) 100%);
 
-  --surface:#1c1d22;
-  --surface-2:#25262c;
-  --surface-row-hover:rgba(255,255,255,.045);
+  --glass-rim-grad:linear-gradient(135deg,rgba(255,255,255,.44) 0%,rgba(255,255,255,.11) 36%,rgba(255,255,255,.02) 62%,rgba(148,198,255,.28) 100%);
+  --glass-blur:blur(28px) saturate(205%) brightness(1.07);
+  --glass-blur-sm:blur(22px) saturate(195%) brightness(1.05);
+
+  --content-pane:#15171e;
+  --content-pane-border:rgba(255,255,255,.09);
+
+  --surface:#1a1c24;
+  --surface-2:#23252f;
+  --surface-row-hover:rgba(255,255,255,.048);
 
   --rim-outer:rgba(255,255,255,.11);
-  --rim-light:rgba(255,255,255,.18);
-  --specular:inset 0 1px 0.5px rgba(255,255,255,.16), inset 0 -0.5px 0 rgba(0,0,0,.35);
-  --shadow-pane:0 16px 46px rgba(0,0,0,.48), 0 1px 2px rgba(0,0,0,.35);
-  --shadow-capsule:0 6px 20px rgba(0,0,0,.38);
-  --shadow-thumb:0 2px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.20);
-  --shadow-sheet:0 36px 90px rgba(0,0,0,.78);
+  --rim-light:rgba(255,255,255,.20);
+  --specular:inset 0 1px 0.5px rgba(255,255,255,.17), inset 0 -0.5px 0.5px rgba(0,0,0,.42);
+  --shadow-pane:0 18px 50px rgba(0,0,0,.52), 0 2px 6px rgba(0,0,0,.36);
+  --shadow-capsule:0 8px 24px rgba(0,0,0,.42), 0 1.5px 3px rgba(0,0,0,.28);
+  --shadow-thumb:0 3px 12px rgba(0,0,0,.46), inset 0 1px 0.5px rgba(255,255,255,.24);
+  --shadow-sheet:0 38px 94px rgba(0,0,0,.80);
 
   --text:#f5f5f7;
-  --text-2:#b0b0b6;
-  --text-3:#8e8e93;
-  --sep:rgba(255,255,255,.10);
+  --text-2:#b2b2ba;
+  --text-3:#8e8e96;
+  --sep:rgba(255,255,255,.095);
   --sep-strong:rgba(255,255,255,.18);
   --fill:rgba(120,120,128,.22);
   --fill-2:rgba(120,120,128,.34);
@@ -111,8 +148,54 @@
   --purple:#bf5af2;
   --purple-tint:rgba(191,90,242,.18);
 
-  --cal-line:rgba(255,255,255,.08);
-  --cal-lunch:repeating-linear-gradient(-45deg,rgba(255,255,255,.02) 0 7px,rgba(255,255,255,.048) 7px 14px);
-  --cal-busy:repeating-linear-gradient(-45deg,rgba(255,255,255,.04) 0 6px,rgba(255,255,255,.085) 6px 12px);
+  --cal-line:rgba(255,255,255,.075);
+  --cal-lunch:repeating-linear-gradient(-45deg,rgba(255,255,255,.018) 0 7px,rgba(255,255,255,.044) 7px 14px);
+  --cal-busy:repeating-linear-gradient(-45deg,rgba(255,255,255,.038) 0 6px,rgba(255,255,255,.082) 6px 12px);
   --cal-rest:repeating-linear-gradient(-45deg,rgba(10,132,255,.035) 0 8px,rgba(10,132,255,.08) 8px 16px);
+}
+
+/* Apple Accessibility Auto-Adaptation: Reduced Transparency (LiquidGlassReference §5) */
+@media (prefers-reduced-transparency:reduce){
+  :root{
+    --glass-pane:#f5f7fb;
+    --glass-capsule:#ffffff;
+    --glass-capsule-hover:#f4f6fa;
+    --glass-popover:#ffffff;
+    --glass-sheet:#f7f8fb;
+    --glass-bar:#ffffff;
+    --lg-menu-bg:#ffffff;
+    --lg-droplet-bg:#ffffff;
+    --glass-blur:none;
+    --glass-blur-sm:none;
+  }
+  [data-theme="dark"]{
+    --glass-pane:#181a22;
+    --glass-capsule:#232530;
+    --glass-capsule-hover:#2d303e;
+    --glass-popover:#22242e;
+    --glass-sheet:#1b1d25;
+    --glass-bar:#1e2029;
+    --lg-menu-bg:#22242e;
+    --lg-droplet-bg:#383b4a;
+  }
+}
+
+/* Apple Accessibility Auto-Adaptation: Increased Contrast */
+@media (prefers-contrast:more){
+  :root{
+    --rim-outer:rgba(15,23,42,.26);
+    --sep:rgba(60,60,67,.24);
+    --sep-strong:rgba(60,60,67,.38);
+    --content-pane-border:rgba(15,23,42,.22);
+    --text-2:#38383f;
+    --text-3:#5a5a63;
+  }
+  [data-theme="dark"]{
+    --rim-outer:rgba(255,255,255,.32);
+    --sep:rgba(255,255,255,.22);
+    --sep-strong:rgba(255,255,255,.36);
+    --content-pane-border:rgba(255,255,255,.24);
+    --text-2:#d2d2da;
+    --text-3:#a8a8b2;
+  }
 }

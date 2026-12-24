@@ -13,24 +13,38 @@ let DB = {courses:{}, classes:{}, maxK:71, hasRegStatusCol:false};
 
 function hydrateDB(raw){
   DB = raw || {courses:{}, classes:{}, maxK:71, hasRegStatusCol:false};
+  const classes = {};
   for(const hp in DB.courses){
-    DB.courses[hp].programs = new Set(DB.courses[hp].programs || []);
-    for(const r of DB.courses[hp].rows) r.weeks = new Set(r.weeks || []);
+    const c = DB.courses[hp];
+    c.programs = new Set(c.programs || []);
+    for(const r of c.rows){
+      r.weeks = new Set(r.weeks || []);
+      if(r.maLop) (classes[r.maLop] = classes[r.maLop] || []).push(r);
+    }
   }
-  for(const ml in DB.classes){
-    for(const r of DB.classes[ml]) if(!(r.weeks instanceof Set)) r.weeks = new Set(r.weeks || []);
+  for(const ml in (DB.classes || {})){
+    if(!classes[ml]){
+      for(const r of DB.classes[ml]) if(!(r.weeks instanceof Set)) r.weeks = new Set(r.weeks || []);
+      classes[ml] = DB.classes[ml];
+    }
   }
+  DB.classes = classes;
 }
 
 function hydrateOpt(o){
-  return Object.assign({}, o, {
-    sessions:(o.sessions || []).map(s => Object.assign({}, s, {weeks:new Set(s.weeks || [])}))
+  let dayMask = 0;
+  const sessions = (o.sessions || []).map(s => {
+    const wks = new Set(s.weeks || []);
+    const [b0, b1, b2] = self.TKB.utils.weeksToBits3(wks);
+    dayMask |= (1 << s.thu);
+    return Object.assign({}, s, {weeks:wks, wm0:b0, wm1:b1, wm2:b2, weekMask:self.TKB.utils.weeksToMask(wks)});
   });
+  return Object.assign({}, o, {sessions, dayMask});
 }
 
 function dehydrateOpt(o){
   return Object.assign({}, o, {
-    sessions:(o.sessions || []).map(s => Object.assign({}, s, {weeks:Array.from(s.weeks || [])}))
+    sessions:(o.sessions || []).map(s => Object.assign({}, s, {weeks:Array.from(s.weeks || []), weekMask:undefined}))
   });
 }
 
@@ -66,11 +80,15 @@ self.onmessage = function(ev){
         self.postMessage({id:msg.id, ok:false, prep:{ok:false, kind:'nosol', pairs}, recovery:items});
         return;
       }
+      // Pool unique opts once (~100 objects instead of 100,000 duplicates -> 250x smaller transfer!)
+      const optPool = {};
+      const addPool = o => { if(o && !optPool[o.uid]) optPool[o.uid] = dehydrateOpt(o); return o.uid; };
+      const fixedUids = prep.fixed.map(addPool);
+      const noTimeUids = (prep.noTimeOpts || []).map(addPool);
+      const listUids = res.list.map(sol => sol.map(addPool));
       self.postMessage({
         id:msg.id, ok:true, complete:res.complete,
-        fixed:prep.fixed.map(dehydrateOpt),
-        noTimeOpts:prep.noTimeOpts.map(dehydrateOpt),
-        list:res.list.map(sol => sol.map(dehydrateOpt))
+        optPool, fixedUids, noTimeUids, listUids
       });
       return;
     }

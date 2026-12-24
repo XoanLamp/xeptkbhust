@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#e9edf3">
+  <meta name="theme-color" content="#e5ebf4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TKB HUST">
@@ -24,25 +24,30 @@
   <link rel="stylesheet" href="./css/components.css">
   <link rel="stylesheet" href="./css/calendar.css">
   <link rel="stylesheet" href="./css/responsive.css">
+  <link rel="stylesheet" href="./css/liquid-glass.css">
   <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body data-mobile-pane="courses" data-cal-view="3day">
 
 <!-- ========================================================================
-     TOP FLOATING LIQUID GLASS BAR
+     TOP FLOATING LIQUID GLASS 3.0 BAR (APPLE GLASSEFFECTCONTAINER UNIONS)
      ======================================================================== -->
 <header class="topbar">
   <div class="topbar-left">
-    <button class="glass-capsule icon-only" id="sidebarToggleBtn" data-act="toggleSidebar" aria-label="Thu gọn hoặc mở rộng bảng chọn môn" title="Thu gọn / Mở rộng sidebar">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
-    </button>
-    <div class="glass-capsule brand-pill">
-      <span class="app-icon" aria-hidden="true">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="4"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-      </span>
-      <span>TKB HUST</span>
+    <div class="lg-union brand-union">
+      <button class="lg-item icon-btn" id="sidebarToggleBtn" data-act="toggleSidebar" aria-label="Thu gọn hoặc mở rộng bảng chọn môn" title="Thu gọn / Mở rộng sidebar">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <span class="lg-sep" id="brandUnionSep" aria-hidden="true"></span>
+      <div class="lg-brand">
+        <span class="app-icon-mark" aria-hidden="true">
+          <img class="ico-light" src="./icons/icon.svg" alt="" width="28" height="28">
+          <img class="ico-dark" src="./icons/icon-dark.svg" alt="" width="28" height="28">
+        </span>
+        <span>TKB HUST</span>
+      </div>
     </div>
-    <button class="glass-capsule file-pill" id="fileStatusBtn" data-act="openExcelSheet" title="Quản lý & nạp file Excel TKB HUST">
+    <button class="glass-capsule file-pill" id="fileStatusBtn" data-act="openExcelSheet" title="Quản lý &amp; nạp file Excel TKB HUST">
       <span class="sdot"></span>
       <span class="fname" id="fileNameLabel">Nạp file Excel TKB…</span>
     </button>
@@ -55,18 +60,21 @@
   </nav>
 
   <div class="topbar-right">
-    <button class="glass-capsule" data-act="openSheet" data-sheet="sheet-rescue" title="Giờ G: khóa lớp đã đăng ký hoặc dán bảng từ SIS">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      <span>Giờ G</span>
-      <span class="count-pill amber" id="rescueBadge">0</span>
-    </button>
-    <button class="glass-capsule icon-only" data-act="openSheet" data-sheet="sheet-settings" aria-label="Cài đặt và sao lưu" title="Cài đặt">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    </button>
-    <button class="glass-capsule icon-only" id="themeBtn" data-act="toggleTheme" aria-label="Chuyển giao diện Sáng / Tối" title="Sáng / Tối">
-      <svg id="icoMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      <svg id="icoSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-    </button>
+    <div class="lg-union">
+      <button class="lg-item" data-act="openSheet" data-sheet="sheet-rescue" title="Giờ G: khóa lớp đã đăng ký hoặc dán bảng từ SIS">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Giờ G</span>
+        <span class="count-pill amber" id="rescueBadge">0</span>
+      </button>
+      <span class="lg-sep" aria-hidden="true"></span>
+      <button class="lg-item icon-btn" data-act="openSheet" data-sheet="sheet-settings" aria-label="Cài đặt và sao lưu" title="Cài đặt">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="lg-item icon-btn" id="themeBtn" data-act="toggleTheme" aria-label="Chuyển giao diện Sáng / Tối" title="Sáng / Tối">
+        <svg id="icoMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="icoSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 
@@ -77,7 +85,6 @@
 
 <input type="file" id="fileInput" name="excelFile" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>
 <input type="file" id="jsonFile" name="jsonFile" accept=".json" hidden>
-<div class="drawer-backdrop" id="drawerBackdrop" data-act="closeDrawer"></div>
 
 <!-- ========================================================================
      MAIN WORKSPACE
@@ -87,6 +94,7 @@
   <!-- ========================= TAB 1: XẾP LỊCH ========================= -->
   <section class="view" id="view-planner">
     <div class="split" id="mainSplit">
+      <div class="drawer-backdrop" id="drawerBackdrop" data-act="closeDrawer"></div>
 
       <!-- LEFT SIDEBAR -->
       <aside class="sidebar glass-pane" aria-label="Bảng chọn học phần và bộ lọc">
@@ -266,8 +274,8 @@
         </div>
       </aside>
 
-      <!-- RIGHT MAIN CANVAS -->
-      <section class="canvas glass-pane" aria-label="Khung thời khóa biểu">
+      <!-- RIGHT MAIN CANVAS (Crisp Solid Content Layer — Strict Apple Liquid Glass Separation) -->
+      <section class="canvas content-pane" aria-label="Khung thời khóa biểu">
 
         <!-- STATE A: ONBOARDING / READY WORKSPACE -->
         <div class="onboard" id="state-empty">
@@ -450,7 +458,7 @@
 
   <!-- ========================= TAB 2: ĐÃ LƯU ========================= -->
   <section class="view" id="view-saved" hidden>
-    <div class="pane-scroll glass-pane">
+    <div class="pane-scroll content-pane">
       <div class="pane-head">
         <div>
           <h2>Phương án đã lưu &amp; So sánh lịch</h2>
@@ -476,7 +484,7 @@
 
   <!-- ========================= TAB 3: THỐNG KÊ LỚP MỞ ========================= -->
   <section class="view" id="view-stats" hidden>
-    <div class="pane-scroll glass-pane">
+    <div class="pane-scroll content-pane">
       <div class="stats-banner">
         <div>
           <h2 style="font-size:19px;font-weight:700;letter-spacing:-.02em">Thống kê lớp mở các học phần HUST</h2>
@@ -539,6 +547,7 @@
      MOBILE FLOATING GLASS BOTTOM TAB BAR (<= 768px)
      ======================================================================== -->
 <nav class="mobile-tabbar" id="mobileTabBar" aria-label="Điều hướng di động">
+  <span class="mtab-thumb" id="mobileTabThumb" aria-hidden="true"></span>
   <button type="button" class="mtab on" data-act="mobileTab" data-mtab="courses">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
     <span>Học phần</span>
@@ -930,6 +939,7 @@
 <script defer src="./js/solver-core.js"></script>
 <script defer src="./js/worker-bridge.js"></script>
 <script defer src="./js/motion.js"></script>
+<script defer src="./js/liquid-ui.js"></script>
 <script defer src="./js/calendar.js"></script>
 <script defer src="./js/drag-swap.js"></script>
 <script defer src="./js/modals.js"></script>

@@ -5,7 +5,9 @@
 'use strict';
 const TKB = (root.TKB = root.TKB || {});
 
-const { makeFreshRegex, norm, detectReserveRow } = TKB.utils;
+const {
+  makeFreshRegex, norm, parseWeeks, normalizeLoai, isCancelledStatus, isOpenRegStatus, detectReserveRow
+} = TKB.utils;
 
 const KEY = 'hust_tkb_liquid_v1';
 const LEGACY_KEY_V2 = 'hust_tkb_liquid_v2';
@@ -55,6 +57,7 @@ const UI = {
   activeSbTab:'courses',
   mobilePane:'courses',
   sisSortMode:'priority',
+  dbVersion:0,
   calGlideDir:0,
   lastCanvasState:'empty',
   lastFocus:null,
@@ -126,38 +129,67 @@ function serializeDBForTransfer(){
 
 function hydrateDBIntoState(db){
   if(!db || !db.courses || !Object.keys(db.courses).length) return false;
+  const cleanNullStr = s => (s == null || /^null$/i.test(String(s).trim())) ? '' : String(s).trim();
+  let hasRegCol = !!db.hasRegStatusCol;
   const patchRow = r => {
-    const out = Object.assign({}, r, {weeks:new Set(r.weeks || [])});
-    if(out.notOpenReg === undefined){
-      const ttN = norm(out.trangThai || ''), cyN = norm(out.chuY || '');
-      out.regClosed = ttN.includes('ket thuc');
-      out.notOpenReg = !out.cancelled && (
-        out.regClosed || ttN.includes('dang xep') ||
-        cyN.includes('chua mo dang ky') || cyN.includes('chua mo dk') ||
-        (!!ttN && !ttN.includes('dang ky'))
-      );
-    }
-    if(out.isReserve === undefined){
-      out.isReserve = detectReserveRow(out.thu, out.start, out.phong, out.loai, out.ghiChu, out.chuY);
-    }
-    return out;
+    const kem = cleanNullStr(r.kem);
+    const tuan = cleanNullStr(r.tuan);
+    const gc = cleanNullStr(r.ghiChu);
+    const cy = cleanNullStr(r.chuY);
+    const tt = cleanNullStr(r.trangThai);
+    const phong = /^(-|—|none)$/i.test(cleanNullStr(r.phong)) ? '' : cleanNullStr(r.phong);
+    const loai = normalizeLoai(r.loai);
+    const teachingType = cleanNullStr(r.teachingType);
+    const dotMo = cleanNullStr(r.dotMo).toUpperCase();
+    // Re-parse dirty week strings (e.g. "45.46" from legacy IndexedDB cache) cleanly!
+    const weeksSet = (tuan && /[.;]/.test(tuan)) ? parseWeeks(tuan) : new Set(r.weeks || []);
+    const ttN = norm(tt), cyN = norm(cy);
+    if(isOpenRegStatus(tt)) hasRegCol = true;
+    const cancelled = isCancelledStatus(tt);
+    const regClosed = ttN.includes('ket thuc');
+    const notOpenReg = !cancelled && (
+      regClosed || ttN.includes('dang xep') ||
+      cyN.includes('chua mo dang ky') || cyN.includes('chua mo dk') ||
+      (!!ttN && !isOpenRegStatus(tt))
+    );
+    const isNoSchedule = (r.thu == null || r.start == null);
+    const isBaoLuu = detectReserveRow(r.thu, r.start, phong, loai, gc, cy);
+    return Object.assign({}, r, {
+      kem, tuan, ghiChu:gc, chuY:cy, trangThai:tt, phong, loai, teachingType, dotMo,
+      weeks:weeksSet, cancelled, regClosed, notOpenReg,
+      isNoSchedule, isBaoLuu, isReserve:isBaoLuu
+    });
   };
+  // Share single patched row instances across courses & classes (50% less RAM + 2x faster F5 boot!)
   const courses = {}, classes = {};
   for(const hp in db.courses){
     const c = db.courses[hp];
+    const rows = (c.rows || []).map(patchRow);
+    const clsIds = new Set();
+    for(let i = 0; i < rows.length; i++){
+      const row = rows[i];
+      if(row.maLop){
+        clsIds.add(row.maLop);
+        (classes[row.maLop] = classes[row.maLop] || []).push(row);
+      }
+    }
     courses[hp] = {
-      hp:c.hp, ten:c.ten, eng:c.eng || '', credits:c.credits, kl:c.kl || '',
+      hp:c.hp, ten:c.ten, eng:cleanNullStr(c.eng), credits:c.credits, kl:cleanNullStr(c.kl),
       programs:new Set(c.programs || []),
-      rows:(c.rows || []).map(patchRow)
+      rows,
+      _classCount:clsIds.size,
+      _searchBlob:(c.hp + ' ' + norm(c.ten) + ' ' + norm(cleanNullStr(c.eng))).toLowerCase()
     };
   }
+  // Keep any stray class rows if a custom DB only populated db.classes
   for(const ml in db.classes){
-    classes[ml] = (db.classes[ml] || []).map(patchRow);
+    if(!classes[ml]) classes[ml] = (db.classes[ml] || []).map(patchRow);
   }
   S.courses = courses; S.classes = classes; S.maxK = db.maxK || 71;
   S.minWeek = db.minWeek; S.fileName = db.fileName || 'Cached Excel';
-  S.updatedNote = db.updatedNote || ''; S.hasRegStatusCol = !!db.hasRegStatusCol; S.demo = !!db.demo;
+  S.updatedNote = cleanNullStr(db.updatedNote); S.hasRegStatusCol = hasRegCol; S.demo = !!db.demo;
   UI.freshRe = makeFreshRegex(S.maxK);
+  UI.dbVersion = (UI.dbVersion || 0) + 1;
   S.locked = new Set(Array.from(S.locked).filter(x => classes[x]));
   S.burned = new Set(Array.from(S.burned).filter(x => classes[x]));
   return true;

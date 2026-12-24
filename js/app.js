@@ -29,6 +29,7 @@ const {
   switchTab, switchSbTab, switchMobileTab, showCanvasState, initCapsuleSheen,
   isMobileViewport, syncMobileNavHighlight
 } = TKB.motion;
+const { initLiquidUI } = TKB.liquidUI;
 const {
   renderResults, renderCalendar, renderTotalCountBadge, formatBigVi, goPage
 } = TKB.calendar;
@@ -900,12 +901,17 @@ function initEvents(){
     }
   });
 
+  let statsSearchTimer = null;
   document.addEventListener('input', e => {
     const t = e.target;
     if(t.id === 'qInput') runSearch(t.value);
     else if(t.id === 'orCodesInp' || t.id === 'orPickInp') updateOrModalPreview();
     else if(t.id === 'cfgSearch' || t.id === 'cfgExclude') renderConfig();
-    else if(t.id === 'statsSearch'){ S.statsLimit = 120; renderStatsView(); }
+    else if(t.id === 'statsSearch'){
+      S.statsLimit = 120;
+      clearTimeout(statsSearchTimer);
+      statsSearchTimer = setTimeout(() => renderStatsView(), 75);
+    }
     else if(t.id === 'zoomSlider'){
       S.disp.zoom = +t.value;
       $('zoomVal').textContent = S.disp.zoom + '%';
@@ -1061,6 +1067,7 @@ async function init(){
   syncMobileNavHighlight();
   initEvents();
   initCapsuleSheen();
+  initLiquidUI();
   initDragSwap();
   renderAll();
   requestAnimationFrame(() => syncAllSegThumbs(true));

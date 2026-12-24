@@ -63,7 +63,8 @@ function parseRange(s){
 
 function parsePeriodFallback(bdVal, ktVal, kipVal){
   const bd = parseInt(bdVal, 10), kt = parseInt(ktVal, 10);
-  if(isNaN(bd) || isNaN(kt) || bd < 1 || kt < bd) return null;
+  // Strict period range 1..16 only (guards against HUST mixed BD/KT clock integers like 750, 1040, 1315!)
+  if(isNaN(bd) || isNaN(kt) || bd < 1 || bd > 16 || kt < bd || kt > 16) return null;
   let offset = 0;
   const k = norm(kipVal || '');
   if(bd <= 6 && kt <= 6){
@@ -78,6 +79,7 @@ function parsePeriodFallback(bdVal, ktVal, kipVal){
 function parseDay(v){
   if(v == null || v === '') return null;
   const s = norm(v);
+  if(!s || s === 'null') return null;
   if(/^(cn|chu nhat|sun|8)$/.test(s)) return 8;
   const m = s.match(/([2-8])/);
   return m ? +m[1] : null;
@@ -86,17 +88,48 @@ function parseDay(v){
 function parseWeeks(v){
   const out = new Set();
   if(!v) return out;
-  String(v).split(/[,;\s]+/).forEach(tok => {
+  const cleaned = String(v).trim();
+  if(!cleaned || /^null$/i.test(cleaned)) return out;
+  // Tolerates dirty HUST week formats across 5 semesters: "45.46", "32,33.34,35", "26-32; 35-39", trailing commas
+  cleaned.replace(/[.;\s]+/g, ',').split(',').forEach(tok => {
     tok = tok.trim(); if(!tok) return;
-    const r = tok.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+    const r = tok.match(/^(\d+)\s*[-–—]\s*(\d+)$/);
     if(r){
       const a = +r[1], b = +r[2];
-      for(let w = Math.min(a, b); w <= Math.max(a, b) && w < 80; w++) out.add(w);
+      for(let w = Math.min(a, b); w <= Math.max(a, b) && w < 90; w++) if(w > 0) out.add(w);
     } else if(/^\d+$/.test(tok)){
-      const w = +tok; if(w > 0 && w < 80) out.add(w);
+      const w = +tok; if(w > 0 && w < 90) out.add(w);
     }
   });
   return out;
+}
+
+function weeksToMask(weeks){
+  let mask = 0n;
+  if(!weeks) return mask;
+  if(weeks instanceof Set){
+    for(const w of weeks) if(w > 0 && w < 90) mask |= (1n << BigInt(w));
+  } else if(Array.isArray(weeks)){
+    for(let i = 0; i < weeks.length; i++){
+      const w = weeks[i];
+      if(w > 0 && w < 90) mask |= (1n << BigInt(w));
+    }
+  }
+  return mask;
+}
+
+function weeksToBits3(weeks){
+  let b0 = 0, b1 = 0, b2 = 0;
+  if(!weeks) return [0, 0, 0];
+  const add = w => {
+    if(w <= 0 || w >= 96) return;
+    if(w < 32) b0 |= (1 << w);
+    else if(w < 64) b1 |= (1 << (w - 32));
+    else b2 |= (1 << (w - 64));
+  };
+  if(weeks instanceof Set){ for(const w of weeks) add(w); }
+  else if(Array.isArray(weeks)){ for(let i = 0; i < weeks.length; i++) add(weeks[i]); }
+  return [b0, b1, b2];
 }
 
 function weeksOverlap(a, b){
@@ -184,15 +217,40 @@ function isFreshRows(rows, re){
   return rows.some(r => isFreshRow(r, re));
 }
 
+function normalizeLoai(loai){
+  const raw = String(loai || '').trim();
+  if(!raw || /^null$/i.test(raw)) return 'LT';
+  const compact = raw.replace(/\s*\+\s*/g, '+').replace(/\s+/g, ' ');
+  const u = compact.toUpperCase();
+  if(u === 'DA') return 'ĐA';
+  if(u === 'DATN') return 'ĐATN';
+  if(u === 'LT+BT' || u === 'LT' || u === 'BT' || u === 'TN' || u === 'TH' || u === 'TT' || u === 'KLTN') return u;
+  return compact;
+}
+
+function isCancelledStatus(tt){
+  const s = String(tt || '').trim();
+  if(!s) return false;
+  const n = norm(s);
+  return /huy\s*lop/.test(n) || n === 'huy' || /\bcancel/i.test(s);
+}
+
+function isOpenRegStatus(tt){
+  const n = norm(tt || '');
+  return n.includes('dang ky') || n.includes('dieu chinh');
+}
+
 function isLabType(loai){
   const t = String(loai || '').trim().toUpperCase().replace(/\s+/g, '');
   return t === 'TN' || t === 'TH' || t === 'TN+TH' || t === 'TH+TN';
 }
 
+/* Spec §3.2: Separate isNoSchedule vs strict isBaoLuu (ONLY TN/TH classes with NULL schedule + "bảo lưu" in Ghi_chu/Chu_y) */
 function detectReserveRow(thu, start, phong, loai, gc, cy){
   if(thu != null && start != null) return false;
-  const blob = norm((gc || '') + ' ' + (cy || '') + ' ' + (loai || '') + ' ' + (phong || ''));
-  return /bao\s*luu|da\s*qua\s*t[nh]|mien\s*t[nh]|\bbl\s*t[nh]\b/.test(blob);
+  if(!isLabType(loai)) return false;
+  const blob = norm((gc || '') + ' ' + (cy || ''));
+  return /bao\s*luu/.test(blob);
 }
 
 function findCol(headers, pats, exactOnly){
@@ -203,7 +261,7 @@ function findCol(headers, pats, exactOnly){
   return -1;
 }
 
-/* Shared HUST Spreadsheet Row Ingestion (runs identically in Excel Worker or Main Thread) */
+/* Shared HUST Spreadsheet Row Ingestion (runs identically in Excel Worker & Main Thread) */
 function ingestRowsToDB(rows, hi, name, demo){
   const H = rows[hi];
   const updatedNote = (hi > 0 && rows[0] && rows[0][0]) ? String(rows[0][0]).trim() : '';
@@ -222,9 +280,14 @@ function ingestRowsToDB(rows, hi, name, demo){
     dot:findCol(H, ['dot mo', 'dot'])
   };
 
-  const courses = {}, classes = {}, seen = new Set(), ks = [];
+  const courses = {}, classes = {}, rowBySlot = new Map(), ks = [];
   let minWeek = null, hasRegStatusCol = false;
-  const cell = (r, i) => (i >= 0 && r[i] != null) ? String(r[i]).trim() : '';
+  // Spec §3.6: Normalize whole-cell "NULL" (any case) to "" right on read!
+  const cell = (r, i) => {
+    if(i < 0 || r[i] == null) return '';
+    const s = String(r[i]).trim();
+    return /^null$/i.test(s) ? '' : s;
+  };
 
   for(let i = hi + 1; i < rows.length; i++){
     const r = rows[i]; if(!r) continue;
@@ -234,14 +297,12 @@ function ingestRowsToDB(rows, hi, name, demo){
     const ten = cell(r, c.ten) || hp;
     const eng = cell(r, c.eng);
     const kl = cell(r, c.kl);
-    const thu = c.thu >= 0 ? parseDay(r[c.thu]) : null;
-    let tg = parseRange(cell(r, c.tg));
-    if(!tg && c.bd >= 0 && c.kt >= 0){
-      tg = parsePeriodFallback(r[c.bd], r[c.kt], cell(r, c.kip));
-      if(!tg){
-        const s = parseClock(r[c.bd]), e = parseClock(r[c.kt]);
-        if(s != null && e != null && e > s) tg = {s, e};
-      }
+    const thu = c.thu >= 0 ? parseDay(cell(r, c.thu)) : null;
+    const tgRaw = cell(r, c.tg);
+    let tg = parseRange(tgRaw);
+    // Spec §3.3: Always trust Thoi_gian; only fall back to strict period BD/KT (1..16) when Thoi_gian is blank & Thu exists
+    if(!tg && thu != null && c.bd >= 0 && c.kt >= 0){
+      tg = parsePeriodFallback(cell(r, c.bd), cell(r, c.kt), cell(r, c.kip));
     }
     const tuan = cell(r, c.tuan);
     const qlRaw = cell(r, c.ql).toUpperCase();
@@ -255,17 +316,20 @@ function ingestRowsToDB(rows, hi, name, demo){
     const tt = cell(r, c.tt);
     const ttNorm = norm(tt);
     const cyNorm = norm(cy);
-    if(ttNorm.includes('dang ky')) hasRegStatusCol = true;
-    const cancelled = ttNorm.includes('huy') || /cancel/i.test(tt);
+    if(isOpenRegStatus(tt)) hasRegStatusCol = true;
+    const cancelled = isCancelledStatus(tt);
     const regClosed = ttNorm.includes('ket thuc');
     const notOpenReg = !cancelled && (
       regClosed || ttNorm.includes('dang xep') ||
       cyNorm.includes('chua mo dang ky') || cyNorm.includes('chua mo dk') ||
-      (!!ttNorm && !ttNorm.includes('dang ky'))
+      (!!ttNorm && !isOpenRegStatus(tt))
     );
-    const sldk = c.dk >= 0 && r[c.dk] !== '' ? parseInt(r[c.dk], 10) : NaN;
-    const slmax = c.mx >= 0 && r[c.mx] !== '' ? parseInt(r[c.mx], 10) : NaN;
-    const canTN = norm(cell(r, c.canTN)).includes('tn');
+    const dkRaw = cell(r, c.dk), mxRaw = cell(r, c.mx);
+    const sldk = dkRaw !== '' ? parseInt(dkRaw, 10) : NaN;
+    const slmax = mxRaw !== '' ? parseInt(mxRaw, 10) : NaN;
+    const canTNRaw = norm(cell(r, c.canTN));
+    // Spec §1.2: Recognize "TN" as well as real 20252 typo "TB"
+    const canTN = canTNRaw.includes('tn') || canTNRaw === 'tb' || canTNRaw === 'co' || canTNRaw === 'yes' || canTNRaw === '1';
     const teachingType = cell(r, c.teach);
     const dotMo = cell(r, c.dot).toUpperCase();
 
@@ -284,22 +348,38 @@ function ingestRowsToDB(rows, hi, name, demo){
       courses[hp] = {hp, ten, eng, credits:cr, kl, programs:[], rows:[]};
     }
 
-    const weeksArr = Array.from(parseWeeks(tuan));
-    const phongClean = /^(null|-|—|none)$/i.test(cell(r, c.phong)) ? '' : cell(r, c.phong);
-    const loaiVal = cell(r, c.loai) || 'LT';
-    const isReserve = detectReserveRow(thu, tg ? tg.s : null, phongClean, loaiVal, gc, cy);
+    const weeksArr = Array.from(parseWeeks(tuan)).sort((a, b) => a - b);
+    const weekSig = weeksArr.join(',');
+    const phongRaw = cell(r, c.phong);
+    const phongClean = /^(-|—|none)$/i.test(phongRaw) ? '' : phongRaw;
+    const loaiVal = normalizeLoai(cell(r, c.loai));
+    const startVal = tg ? tg.s : null, endVal = tg ? tg.e : null;
+    const isNoSchedule = (thu == null || startVal == null);
+    const isBaoLuu = detectReserveRow(thu, startVal, phongClean, loaiVal, gc, cy);
+
+    // Spec §3.5: Deduplicate identical (maLop, thu, start, end, weekSet) rows (e.g. AC2030/169991 in 20252);
+    // if same exact slot has a different parallel room (e.g. BF4518 / summer 20253), merge rooms cleanly!
+    const slotKey = [lop, hp, thu, startVal, endVal, weekSig].join('|');
+    if(rowBySlot.has(slotKey)){
+      const prev = rowBySlot.get(slotKey);
+      if(phongClean && !prev.phong.split(' / ').includes(phongClean)){
+        prev.phong = prev.phong ? (prev.phong + ' / ' + phongClean) : phongClean;
+      }
+      continue;
+    }
+
     const row = {
       maLop:lop, kem, hp, ten, thu,
-      start:tg ? tg.s : null, end:tg ? tg.e : null, tg:cell(r, c.tg),
+      start:startVal, end:endVal, tg:tgRaw,
       phong:phongClean, loai:loaiVal,
       tuan, weeks:weeksArr, maQL:ql, ghiChu:gc, chuY:cy,
-      trangThai:tt, cancelled, notOpenReg, regClosed, canTN, isReserve, teachingType, dotMo,
+      trangThai:tt, cancelled, notOpenReg, regClosed, canTN,
+      isNoSchedule, isBaoLuu, isReserve:isBaoLuu,
+      teachingType, dotMo,
       sldk:isNaN(sldk) ? null : sldk, slmax:isNaN(slmax) ? null : slmax,
       zone:zoneOf(phongClean)
     };
-    const key = [lop, hp, thu, row.start, row.end, tuan, row.phong].join('|');
-    if(seen.has(key)) continue;
-    seen.add(key);
+    rowBySlot.set(slotKey, row);
 
     for(const w of weeksArr) if(minWeek == null || w < minWeek) minWeek = w;
     if(!courses[hp].programs.includes(ql)) courses[hp].programs.push(ql);
@@ -315,7 +395,7 @@ function ingestRowsToDB(rows, hi, name, demo){
 }
 
 TKB.utils = {
-  DAY_S, DAY_F, EARLY_MAX, LATE_AFTER, EVENING_START, FULL_RATIO, PERIODS, ZONES, norm, esc, pad2, fmtMin, fmtNum, parseClock, parseRange, parsePeriodFallback, parseDay, parseWeeks, weeksOverlap, shortWeekTag, zoneOf, walkInfo, mulberry32, shuffle, combNK, makeFreshRegex, isFreshRow, isFreshRows, isLabType, detectReserveRow, findCol, ingestRowsToDB
+  DAY_S, DAY_F, EARLY_MAX, LATE_AFTER, EVENING_START, FULL_RATIO, PERIODS, ZONES, norm, esc, pad2, fmtMin, fmtNum, parseClock, parseRange, parsePeriodFallback, parseDay, parseWeeks, weeksToMask, weeksToBits3, weeksOverlap, shortWeekTag, zoneOf, walkInfo, mulberry32, shuffle, combNK, makeFreshRegex, isFreshRow, isFreshRows, normalizeLoai, isCancelledStatus, isOpenRegStatus, isLabType, detectReserveRow, findCol, ingestRowsToDB
 };
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

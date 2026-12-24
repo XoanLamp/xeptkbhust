@@ -8,8 +8,8 @@ const TKB = (root.TKB = root.TKB || {});
 
 const {
   DAY_S, DAY_F, EARLY_MAX, LATE_AFTER, EVENING_START, FULL_RATIO, ZONES,
-  norm, fmtMin, weeksOverlap, walkInfo, mulberry32, shuffle,
-  makeFreshRegex, isFreshRows, isLabType, detectReserveRow
+  norm, fmtMin, weeksToMask, weeksToBits3, weeksOverlap, walkInfo, mulberry32, shuffle,
+  makeFreshRegex, isFreshRows, isOpenRegStatus, isLabType, detectReserveRow
 } = TKB.utils;
 
 function formatWeekRanges(weekSet){
@@ -36,95 +36,149 @@ function formatRoomSummary(rooms){
 function hierarchyCore(course, cfg, db){
   const re = makeFreshRegex(db.maxK);
   const all = {};
-  for(const r of course.rows){ if(!r.maLop) continue; (all[r.maLop] = all[r.maLop] || []).push(r); }
-  const hasProg = Array.isArray(course.programs) ? course.programs.includes(cfg.program) : course.programs.has(cfg.program);
-  const vis = {};
-  for(const ml in all){
-    let rows = all[ml];
-    if(cfg.skipCancelled){ rows = rows.filter(r => !r.cancelled); if(!rows.length) continue; }
-    if(cfg.onlyOpenReg){
-      rows = rows.filter(r => !r.notOpenReg && (!db.hasRegStatusCol || norm(r.trangThai || '').includes('dang ky')));
-      if(!rows.length) continue;
-    }
-    if(cfg.strictProg && hasProg && !rows.some(r => r.maQL === cfg.program)) continue;
-    vis[ml] = rows;
+  for(const r of course.rows){
+    if(!r.maLop) continue;
+    if(cfg.skipCancelled && r.cancelled) continue;
+    (all[r.maLop] = all[r.maLop] || []).push(r);
   }
-  const isRowLab = r => isLabType(r && r.loai);
-  const isLabClass = ml => isRowLab(vis[ml][0]);
-  const isReserveClass = ml => vis[ml].every(r => r.thu == null || r.start == null)
-    && vis[ml].some(r => r.isReserve || detectReserveRow(r.thu, r.start, r.phong, r.loai, r.ghiChu, r.chuY));
+
+  const loaiOf = rows => String((rows && rows[0] && rows[0].loai) || '').trim().toUpperCase();
+  const isLTClass = ml => loaiOf(all[ml]) === 'LT';
+  const isTNClass = ml => loaiOf(all[ml]) === 'TN';
+  const isTHClass = ml => loaiOf(all[ml]) === 'TH';
   const link = ml => {
-    const k = all[ml][0].kem;
+    const k = all[ml] && all[ml][0] && all[ml][0].kem;
     if(!k || k === ml || !all[k]) return null;
     if(all[k][0].kem === ml && ml < k) return null;
     return k;
   };
-  // Only non-lab children (BT) absorb their parent LT into a parent->child group.
-  // Lab->Lab children absorb their parent Lab; Lab->LT/BT children keep linkedParent to enforce cluster pairing!
-  const parents = new Set(), tnParents = new Set();
-  for(const ml in vis){
+  // Spec §1.1: Rare TH classes whose Ma_lop_kem points to an LT class (e.g. MIL1230 Quân sự chung) behave identically to BT -> LT!
+  const isTHLinkedToLT = ml => {
+    if(!isTHClass(ml)) return false;
+    const k = link(ml);
+    return !!(k && isLTClass(k));
+  };
+  const isTrueLabClass = ml => {
+    const l = loaiOf(all[ml]);
+    if(l === 'TN' || l === 'TN+TH' || l === 'TH+TN') return true;
+    if(l === 'TH') return !isTHLinkedToLT(ml);
+    return false;
+  };
+  // Spec §3.2: Strict separation — ONLY TN/TH with NULL schedule + "bảo lưu" in Ghi_chu is Bảo lưu TN!
+  const isReserveClass = ml => isTrueLabClass(ml)
+    && all[ml].every(r => r.thu == null || r.start == null)
+    && all[ml].some(r => r.isBaoLuu || r.isReserve || detectReserveRow(r.thu, r.start, r.phong, r.loai, r.ghiChu, r.chuY));
+
+  // Spec §1.1 & §3.1: Scan ALL non-cancelled classes to identify pure mother LT lookup parents.
+  // Pure LT referenced by ANY BT or TH->LT child is NEVER directly selectable (even if its children were filtered out!).
+  const allMotherParents = new Set(), tnParents = new Set();
+  for(const ml in all){
     if(isReserveClass(ml)) continue;
     const k = link(ml);
     if(!k) continue;
-    if(isLabClass(ml)){ if(isRowLab(all[k][0])) tnParents.add(k); }
-    else parents.add(k);
+    if(isTrueLabClass(ml)){
+      if(isTrueLabClass(k)) tnParents.add(k);
+    } else {
+      allMotherParents.add(k);
+    }
+  }
+
+  // Step 1: Open-registration filter on directly selectable classes ONLY (NEVER drops mother LT with "Đang xếp TKB"!)
+  const openEligible = {};
+  for(const ml in all){
+    if(allMotherParents.has(ml) || tnParents.has(ml)) continue;
+    let rows = all[ml];
+    if(cfg.onlyOpenReg){
+      rows = rows.filter(r => !r.notOpenReg && (!db.hasRegStatusCol || isOpenRegStatus(r.trangThai)));
+      if(!rows.length) continue;
+    }
+    openEligible[ml] = rows;
+  }
+
+  // Step 2 (Spec §4 Step 5): Soft Ma_QL check INDEPENDENTLY for Theory vs Real Lab!
+  // Prevents ELITECH / CTĐT Tài năng students from losing shared CT CHUẨN TN labs or Bảo lưu TN classes!
+  let hasProgMain = false, hasProgLab = false;
+  for(const ml in openEligible){
+    const rows = openEligible[ml];
+    if(isReserveClass(ml)) continue;
+    if(isTrueLabClass(ml)){
+      if(rows.some(r => r.maQL === cfg.program)) hasProgLab = true;
+    } else {
+      if(rows.some(r => r.maQL === cfg.program)) hasProgMain = true;
+    }
+  }
+
+  const vis = {};
+  for(const ml in openEligible){
+    const rows = openEligible[ml];
+    if(isReserveClass(ml)){ vis[ml] = rows; continue; } // Reserve TN is shared across all programs!
+    if(cfg.strictProg){
+      if(isTrueLabClass(ml)){
+        if(hasProgLab && !rows.some(r => r.maQL === cfg.program)) continue;
+      } else {
+        if(hasProgMain && !rows.some(r => r.maQL === cfg.program)) continue;
+      }
+    }
+    vis[ml] = rows;
   }
 
   const groups = {}, standalone = [], tnList = [], reserveList = [];
   for(const ml in vis){
-    if(parents.has(ml) || tnParents.has(ml)) continue;
     const rows = vis[ml], first = rows[0];
     const k = link(ml);
 
-    // Group 2 detection: Virtual Reserve Lab class (NULL day/time + "bảo lưu" note, e.g., PH1110/PH1120)
+    // Model 4: Virtual Reserve Lab class (NULL day/time + "bảo lưu" note, e.g., PH1110/PH1120)
     if(isReserveClass(ml)){
       reserveList.push({
         maLop:ml, parent:null, linkedParent:null, loai:first.loai || 'TN', ghiChu:first.ghiChu || 'Lớp bảo lưu TN', chuY:first.chuY || '',
         maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
         canTN:false, trangThai:first.trangThai || '',
         notOpenReg:rows.some(r => !!r.notOpenReg), regClosed:rows.some(r => !!r.regClosed),
-        sldk:first.sldk, slmax:first.slmax, fresh:false, isTN:true, isReserve:true,
+        sldk:first.sldk, slmax:first.slmax, fresh:false, isTN:true, isReserve:true, isBaoLuu:true, isNoSchedule:true,
         rows, parentRows:[], comb:rows
       });
       continue;
     }
 
-    if(isLabClass(ml)){
+    if(isTrueLabClass(ml)){
       let validParent = null, tnPRows = [];
       if(k){
-        let pCheck = all[k].slice();
-        if(cfg.skipCancelled) pCheck = pCheck.filter(r => !r.cancelled);
-        if(cfg.onlyOpenReg) pCheck = pCheck.filter(r => !r.notOpenReg && (!db.hasRegStatusCol || norm(r.trangThai || '').includes('dang ky')));
+        // Spec §3.1: Mother lookup rows NEVER drop "Đang xếp TKB" — only cancelled rows were excluded in `all`
+        const pCheck = all[k] ? all[k].slice() : [];
         if(!pCheck.length) continue;
-        if(isRowLab(all[k][0])) tnPRows = pCheck;
+        if(isTrueLabClass(k)) tnPRows = pCheck;
         else validParent = k;
       }
       const comb = rows.concat(tnPRows);
+      const isNoSchedule = comb.every(r => r.thu == null || r.start == null);
       tnList.push({
         maLop:ml, parent:tnPRows.length ? k : null, linkedParent:validParent, loai:first.loai, ghiChu:first.ghiChu, chuY:first.chuY || '',
         maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
         canTN:false, trangThai:first.trangThai || '',
         notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
-        sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:true, isReserve:false,
+        sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:true, isReserve:false, isBaoLuu:false, isNoSchedule,
         rows, parentRows:tnPRows, comb
       });
       continue;
     }
 
+    // Theory unit: LT+BT, BT -> LT, TH -> LT (MIL1230), standalone BT (JP2220/IT3220), standalone LT, ĐA/TT
     let pRows = [];
     if(k){
-      pRows = all[k].slice();
-      if(cfg.skipCancelled) pRows = pRows.filter(r => !r.cancelled);
-      if(cfg.onlyOpenReg) pRows = pRows.filter(r => !r.notOpenReg && (!db.hasRegStatusCol || norm(r.trangThai || '').includes('dang ky')));
+      // Spec §3.1 CRITICAL FIX: Mother LT rows almost always have Trang_thai = "Đang xếp TKB"!
+      // Never filter pRows out with `onlyOpenReg` — only cancelled classes were excluded in `all`!
+      pRows = all[k] ? all[k].slice() : [];
       if(!pRows.length) continue;
     }
     const comb = rows.concat(pRows);
+    const isNoSchedule = comb.every(r => r.thu == null || r.start == null);
     const opt = {
       maLop:ml, parent:k, linkedParent:null, loai:first.loai, ghiChu:first.ghiChu, chuY:first.chuY || '',
       maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
       canTN:comb.some(r => !!r.canTN), trangThai:first.trangThai || '',
-      notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
-      sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:false, isReserve:false,
+      // Only check registration status on the directly registered child rows (NOT mother LT "Đang xếp TKB"!)
+      notOpenReg:rows.some(r => !!r.notOpenReg), regClosed:rows.some(r => !!r.regClosed),
+      sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:false, isReserve:false, isBaoLuu:false, isNoSchedule,
       rows, parentRows:pRows, comb
     };
     if(k){ (groups[k] = groups[k] || {code:k, parentRows:pRows, list:[]}).list.push(opt); }
@@ -144,7 +198,7 @@ function hierarchyCore(course, cfg, db){
   }
 
   const mainCount = Object.values(groups).reduce((s, g) => s + g.list.length, 0) + standalone.length;
-  // Group 1: Standalone lab/practice course (e.g., MSE3019, CH1011, EE2011, PE1024) — no LT/BT classes
+  // Model 1: Standalone lab/practice course (e.g., CH3340, MSE3019, ME3100, PE1024) — no LT/BT classes
   if(mainCount === 0 && tnList.length > 0){
     tnList.forEach(o => { o.isTN = false; o.linkedParent = null; standalone.push(o); });
     tnList.length = 0;
@@ -154,6 +208,10 @@ function hierarchyCore(course, cfg, db){
   const hasSeparateTN = (mainCount > 0 && (tnList.length > 0 || reserveList.length > 0));
   const hasLinkedTN = hasSeparateTN && tnList.some(o => !!o.linkedParent);
   const hasSeparateBT = unlinkedBT.length > 0;
+  const requiresTN = Object.values(groups).some(g => g.list.some(o => o.canTN)) || standalone.some(o => o.canTN);
+  // Spec §1.2 Biên 1: Course declares Can_TN == "TN" (or "TB") but file doesn't have TN schedule yet -> DO NOT block!
+  const missingTNInFile = (mainCount > 0 && !hasSeparateTN && requiresTN);
+  const progMismatchLab = (mainCount > 0 && tnList.length > 0 && hasProgMain && !hasProgLab);
   const structureKind = !hasSeparateTN ? 'single' : (hasReserveTN ? 'integrated_reserve' : 'integrated');
 
   const labTypes = new Set(tnList.concat(reserveList).map(o => String(o.loai || 'TN').trim().toUpperCase()));
@@ -162,6 +220,7 @@ function hierarchyCore(course, cfg, db){
   return {
     groups, standalone, unlinkedBT, tnList, reserveList,
     hasSeparateBT, hasSeparateTN, hasLinkedTN, hasReserveTN,
+    missingTNInFile, progMismatchLab,
     structureKind, labLabel
   };
 }
@@ -219,12 +278,18 @@ function makeOptCore(raw, course, locked, uidObj, bucketKey){
     if(s.subSlots.length > 1){
       s.subSlots.sort((a, b) => ((a.weeks && a.weeks[0]) || 999) - ((b.weeks && b.weeks[0]) || 999));
     }
+    const [b0, b1, b2] = weeksToBits3(s.weeks);
+    s.wm0 = b0; s.wm1 = b1; s.wm2 = b2;
+    s.weekMask = weeksToMask(s.weeks);
   });
+  let dayMask = 0;
+  for(let i = 0; i < sessions.length; i++) dayMask |= (1 << sessions[i].thu);
+
   let internal = false;
   for(let i = 0; i < sessions.length && !internal; i++){
     for(let j = i + 1; j < sessions.length; j++){
       const a = sessions[i], b = sessions[j];
-      if(a.thu === b.thu && a.start < b.end && b.start < a.end && a.weeks.size && b.weeks.size && weeksOverlap(a.weeks, b.weeks)){
+      if(a.thu === b.thu && a.start < b.end && b.start < a.end && a.weeks.size && b.weeks.size && ((a.wm0 & b.wm0) | (a.wm1 & b.wm1) | (a.wm2 & b.wm2)) !== 0){
         if(a.maLop !== b.maLop || a.start !== b.start || a.end !== b.end){ internal = true; break; }
       }
     }
@@ -233,10 +298,12 @@ function makeOptCore(raw, course, locked, uidObj, bucketKey){
   const fill = ratio(raw.sldk, raw.slmax) != null ? ratio(raw.sldk, raw.slmax)
     : (raw.parentRows && raw.parentRows[0] ? ratio(raw.parentRows[0].sldk, raw.parentRows[0].slmax) : null);
   const slmaxEff = raw.slmax || (raw.parentRows && raw.parentRows[0] ? raw.parentRows[0].slmax : null);
+  const isRes = !!(raw.isBaoLuu || raw.isReserve);
   return {
     uid:++uidObj.n, maLop:raw.maLop, parent:raw.parent, linkedParent:raw.linkedParent || null, hp:course.hp, ten:course.ten,
-    isTN:!!raw.isTN, isReserve:!!raw.isReserve, bucketKey:bucketKey || (raw.isTN ? course.hp + '::TN' : course.hp),
-    fresh:raw.fresh, locked, sessions, rows:raw.comb, fill, slmax:slmaxEff,
+    maQL:raw.maQL || '', isTN:!!raw.isTN, isReserve:isRes, isBaoLuu:isRes, isNoSchedule:sessions.length === 0,
+    bucketKey:bucketKey || (raw.isTN ? course.hp + '::TN' : course.hp),
+    dayMask, fresh:raw.fresh, locked, sessions, rows:raw.comb, fill, slmax:slmaxEff,
     smallCap:(fill == null && slmaxEff != null && slmaxEff < 45),
     internal
   };
@@ -255,17 +322,24 @@ function optConflictCore(a, b, alt, gap, gapDiffZone){
     const tn = a.isTN ? a : b, main = a.isTN ? b : a;
     if(tn.linkedParent && main.maLop !== tn.linkedParent && main.parent !== tn.linkedParent) return true;
   }
-  for(const s1 of a.sessions){
-    for(const s2 of b.sessions){
+  // O(1) instant early-exit if two options share ZERO days of the week (~70% of pairs!)
+  if(a.dayMask !== undefined && b.dayMask !== undefined && (a.dayMask & b.dayMask) === 0) return false;
+
+  const sa = a.sessions, sb = b.sessions;
+  for(let i = 0; i < sa.length; i++){
+    const s1 = sa[i];
+    const w1Empty = (s1.wm0 === 0 && s1.wm1 === 0 && s1.wm2 === 0);
+    for(let j = 0; j < sb.length; j++){
+      const s2 = sb[j];
       if(s1.thu !== s2.thu) continue;
       if(s1.start < s2.end && s2.start < s1.end){
-        if(!alt || weeksOverlap(s1.weeks, s2.weeks)) return true;
+        if(!alt || w1Empty || (s2.wm0 === 0 && s2.wm1 === 0 && s2.wm2 === 0) || ((s1.wm0 & s2.wm0) | (s1.wm1 & s2.wm1) | (s1.wm2 & s2.wm2)) !== 0) return true;
         continue;
       }
       if(gap > 0){
         if(gapDiffZone && (s1.zone === s2.zone || s1.zone === 'ONLINE' || s2.zone === 'ONLINE')) continue;
         const g = s1.end <= s2.start ? s2.start - s1.end : s1.start - s2.end;
-        if(g < gap && weeksOverlap(s1.weeks, s2.weeks)) return true;
+        if(g < gap && (w1Empty || (s2.wm0 === 0 && s2.wm1 === 0 && s2.wm2 === 0) || ((s1.wm0 & s2.wm0) | (s1.wm1 & s2.wm1) | (s1.wm2 & s2.wm2)) !== 0)) return true;
       }
     }
   }
@@ -285,9 +359,10 @@ function violatesCore(opt, cfg){
   return null;
 }
 
-function optionHeuristicCore(o, weights){
+function optionHeuristicCore(o, weights, program){
   const W = weights || {early:50, late:40, risk:40};
   let p = 0;
+  if(program && o.maQL && o.maQL !== program) p += 4;
   if(o.fresh) p += 45 * ((W.risk || 40) / 50);
   if(o.fill != null && o.fill >= FULL_RATIO) p += 20 * ((W.risk || 40) / 50);
   if(o.smallCap) p += 8 * ((W.risk || 40) / 50);
@@ -321,17 +396,19 @@ function prepareCore(cfg, db){
     if(!raw) raw = h.tnList.find(o => o.maLop === code);
     if(!raw) raw = h.reserveList.find(o => o.maLop === code);
     if(!raw){
-      const isLab = isLabType(rows[0].loai) && h.hasSeparateTN;
-      const isRes = rows.every(r => r.thu == null || r.start == null) && rows.some(r => r.isReserve || detectReserveRow(r.thu, r.start, r.phong, r.loai, r.ghiChu, r.chuY));
       const k = rows[0].kem;
-      const pr = (!isLab && !isRes && k && k !== code && db.classes[k]) ? db.classes[k] : [];
+      const hasLinkedLT = !!(k && k !== code && db.classes[k] && String(db.classes[k][0].loai || '').trim().toUpperCase() === 'LT');
+      const isTHtoLT = String(rows[0].loai || '').trim().toUpperCase() === 'TH' && hasLinkedLT;
+      const isLab = isLabType(rows[0].loai) && !isTHtoLT && h.hasSeparateTN;
+      const isRes = isLabType(rows[0].loai) && rows.every(r => r.thu == null || r.start == null) && rows.some(r => r.isBaoLuu || r.isReserve || detectReserveRow(r.thu, r.start, r.phong, r.loai, r.ghiChu, r.chuY));
+      const pr = (!isLab && !isRes && k && k !== code && db.classes[k]) ? db.classes[k].filter(r => !cfg.skipCancelled || !r.cancelled) : [];
       const comb = rows.concat(pr);
       raw = {
         maLop:code, parent:pr.length ? k : null, linkedParent:(isLab && !isRes && k && k !== code && db.classes[k]) ? k : null,
         loai:rows[0].loai, ghiChu:rows[0].ghiChu, chuY:rows[0].chuY || '',
         maQL:rows[0].maQL, teachingType:rows[0].teachingType || '', dotMo:rows[0].dotMo || '',
-        notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
-        rows, parentRows:pr, comb, fresh:isFreshRows(comb, re), isTN:(isLab || isRes), isReserve:isRes, sldk:rows[0].sldk, slmax:rows[0].slmax
+        notOpenReg:rows.some(r => !!r.notOpenReg), regClosed:rows.some(r => !!r.regClosed),
+        rows, parentRows:pr, comb, fresh:isFreshRows(comb, re), isTN:(isLab || isRes), isReserve:isRes, isBaoLuu:isRes, sldk:rows[0].sldk, slmax:rows[0].slmax
       };
     }
     const isUnlinkedBT = h.hasSeparateBT && !raw.isTN && String(raw.loai || '').trim().toUpperCase() === 'BT';
@@ -382,7 +459,7 @@ function prepareCore(cfg, db){
       valid.push(opt);
     }
 
-    if(!valid.length && noTimeCands.length > 0 && n.rest === 0 && n.edge === 0 && n.busy === 0 && n.lock === 0){
+    if(!valid.length && noTimeCands.length > 0 && (n.rest === 0 && n.edge === 0 && n.busy === 0 && n.lock === 0 || (pin && pin.length > 0))){
       noTimeOpts.push(noTimeCands[0]);
       return;
     }
@@ -401,7 +478,7 @@ function prepareCore(cfg, db){
       if(n.notime) p.push(n.notime + ' lớp không có giờ học');
       bad.push({hp:labelName, name:course.ten, parts:p.length ? p : ['không còn lớp khả dụng']});
     } else {
-      valid.sort((a, b) => optionHeuristicCore(a, cfg.weights) - optionHeuristicCore(b, cfg.weights));
+      valid.sort((a, b) => optionHeuristicCore(a, cfg.weights, cfg.program) - optionHeuristicCore(b, cfg.weights, cfg.program));
       buckets.push({hp:labelName, key:bKey, options:valid});
     }
   }

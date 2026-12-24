@@ -123,11 +123,11 @@
 .pop-anchor{position:relative}
 .popover{
   position:absolute;top:calc(100% + 8px);right:0;z-index:260;
-  width:316px;padding:15px;border-radius:20px;
+  width:316px;padding:15px;border-radius:22px;
   background:var(--glass-popover);
-  backdrop-filter:blur(22px) saturate(190%);
-  -webkit-backdrop-filter:blur(22px) saturate(190%);
-  border:0.5px solid var(--sep-strong);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  border:0.5px solid var(--rim-outer);
   box-shadow:var(--specular), var(--shadow-sheet);
   transform-origin:top right;
   opacity:0;visibility:hidden;transform:translate3d(0,-6px,0) scale(.94);
@@ -135,9 +135,18 @@
   will-change:transform,opacity;
   transition:opacity .16s var(--ease-exit), transform .18s var(--ease-exit), visibility .18s;
 }
+.popover::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+  background:var(--glass-rim-grad);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  pointer-events:none;
+}
 .popover.open{
   opacity:1;visibility:visible;transform:translate3d(0,0,0) scale(1);pointer-events:auto;
-  transition:opacity .2s var(--ease-ios), transform .28s var(--ease-spring), visibility 0s;
+  transition:opacity .2s var(--ease-ios), transform .3s var(--ease-liquid), visibility 0s;
 }
 @keyframes popIn{from{opacity:0;transform:translate3d(0,-6px,0) scale(.95)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 .popover h4{font-size:13.5px;font-weight:700;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center}
@@ -150,17 +159,17 @@
 .mobile-day-strip{display:none}
 .mobile-day-list{display:none}
 
-/* Precision Calendar Week Grid */
-.cal-viewport{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-behavior:smooth;position:relative;background:var(--surface);contain:layout style}
-[data-theme="dark"] .cal-viewport{background:rgba(20,21,26,.92)}
+/* Precision Calendar Week Grid (Solid Crisp Content Layer + Floating Liquid Glass Sticky Header) */
+.cal-viewport{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-behavior:smooth;position:relative;background:var(--content-pane);contain:layout style}
 .cal-inner{min-width:740px}
 .cal-header{
   position:sticky;top:0;z-index:40;
   display:grid;height:42px;align-items:center;
-  background:var(--glass-popover);
-  backdrop-filter:blur(14px) saturate(180%);
-  -webkit-backdrop-filter:blur(14px) saturate(180%);
+  background:var(--glass-bar);
+  backdrop-filter:var(--glass-blur-sm);
+  -webkit-backdrop-filter:var(--glass-blur-sm);
   border-bottom:0.5px solid var(--sep);
+  box-shadow:inset 0 -0.5px 0 rgba(255,255,255,.35);
   transform:translateZ(0);
 }
 .cal-hcell{text-align:center;font-size:13.5px;font-weight:600;color:var(--text);display:flex;align-items:center;justify-content:center;gap:6px}
@@ -202,25 +211,25 @@
 .rest-slot:hover span{opacity:.9;color:var(--blue)}
 .busy-tile{position:absolute;left:4px;right:4px;z-index:4;border-radius:10px;border:1px dashed var(--sep-strong);background:var(--cal-busy);padding:6px 9px;font-size:11.5px;color:var(--text-2);overflow:hidden;pointer-events:none}
 
-/* Event Tiles & Inline Warning Badges (K71 / Chưa ĐK / Hết ĐK) */
+/* Event Tiles & Inline Warning Badges (macOS Tahoe Editorial Calendar Tiles) */
 .ev-tile{
-  position:absolute;z-index:10;border:0;border-radius:11px;
+  position:absolute;z-index:10;border:0;border-radius:12px;
   padding:6px 8px 6px 12px;text-align:left;overflow:hidden;
   display:flex;flex-direction:column;gap:2px;
-  background:hsl(var(--h) 88% 94%);
-  color:hsl(var(--h) 66% 20%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 1px 3px rgba(15,23,42,.07);
+  background:hsl(var(--h) 86% 94%);
+  color:hsl(var(--h) 66% 19%);
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,.72), inset 0 0 0 0.5px hsla(var(--h),62%,48%,.14), 0 1.5px 4px rgba(15,23,42,.06);
   contain:layout style paint;
   cursor:grab;user-select:none;
-  transition:transform .18s var(--ease-ios), opacity .16s var(--ease-ios);
+  transition:transform .2s var(--ease-liquid), opacity .16s var(--ease-ios), box-shadow .2s;
   animation:tilePop .24s var(--ease-spring) backwards;
   animation-delay:var(--d,0ms);
 }
 .ev-tile::before{content:"";position:absolute;top:5px;bottom:5px;left:4px;width:3.5px;border-radius:99px;background:hsl(var(--h) 76% 48%)}
-[data-theme="dark"] .ev-tile{background:hsl(var(--h) 44% 22%);color:hsl(var(--h) 92% 92%);box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 2px 6px rgba(0,0,0,.28)}
+[data-theme="dark"] .ev-tile{background:hsl(var(--h) 44% 21%);color:hsl(var(--h) 92% 93%);box-shadow:inset 0 1px 0.5px rgba(255,255,255,.12), inset 0 0 0 0.5px hsla(var(--h),76%,64%,.18), 0 2px 7px rgba(0,0,0,.32)}
 [data-theme="dark"] .ev-tile::before{background:hsl(var(--h) 84% 62%)}
 @keyframes tilePop{from{opacity:0;transform:translate3d(0,4px,0) scale(.98)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-.ev-tile:hover{transform:translate3d(0,-1px,0) scale(1.015);z-index:30;box-shadow:0 10px 24px rgba(15,23,42,.15);will-change:transform}
+.ev-tile:hover{transform:translate3d(0,-1.5px,0) scale(1.014);z-index:30;box-shadow:0 12px 26px rgba(15,23,42,.14), inset 0 1px 0.5px rgba(255,255,255,.78);will-change:transform}
 .ev-tile:active{transform:translate3d(0,0,0) scale(.985)}
 .ev-tile.locked{box-shadow:inset 0 0 0 1.5px var(--amber-vivid), 0 2px 8px rgba(255,149,0,.2)}
 .ev-tile.clash{box-shadow:inset 0 0 0 2px var(--red-vivid);animation:clashPulse 1.5s infinite}

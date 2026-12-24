@@ -1,17 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#e3324b"/>
-      <stop offset="100%" stop-color="#8c1225"/>
+    <!-- Full-bleed square canvas per Apple HIG & Android Adaptive Icon Spec (OS applies squircle mask) -->
+    <linearGradient id="mBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EB3B56"/>
+      <stop offset="50%" stop-color="#BD1932"/>
+      <stop offset="100%" stop-color="#740B1D"/>
     </linearGradient>
+    <radialGradient id="mBloom" cx="160" cy="90" r="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF94A4" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#FF5C77" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mGlass" x1="112" y1="112" x2="400" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#F2E8EC" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="mHero" x1="126" y1="224" x2="236" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EC3853"/>
+      <stop offset="100%" stop-color="#BC1831"/>
+    </linearGradient>
+    <linearGradient id="mBlue" x1="252" y1="224" x2="386" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2992FF"/>
+      <stop offset="100%" stop-color="#006AE6"/>
+    </linearGradient>
+    <filter id="mShadow" x="-14%" y="-12%" width="128%" height="132%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#4A0410" flood-opacity="0.34"/>
+    </filter>
   </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <g transform="translate(56 56) scale(0.78)" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="116" y="138" width="280" height="252" rx="44"/>
-    <line x1="116" y1="224" x2="396" y2="224"/>
-    <line x1="196" y1="104" x2="196" y2="168"/>
-    <line x1="316" y1="104" x2="316" y2="168"/>
-    <rect x="164" y="266" width="76" height="44" rx="14" fill="#ffffff" stroke="none"/>
-    <rect x="266" y="266" width="82" height="44" rx="14" fill="#ffffff" fill-opacity="0.55" stroke="none"/>
+
+  <rect width="512" height="512" fill="url(#mBg)"/>
+  <rect width="512" height="512" fill="url(#mBloom)"/>
+
+  <!-- Artwork strictly inside 80% Adaptive Safe Zone -->
+  <g transform="translate(56 56) scale(0.78)">
+    <g filter="url(#mShadow)">
+      <rect x="90" y="122" width="332" height="296" rx="58" fill="url(#mGlass)"/>
+      <path d="M90 180C90 147.967 115.967 122 148 122H364C396.033 122 422 147.967 422 180V198H90V180Z" fill="#C9213B" fill-opacity="0.16"/>
+      <rect x="92" y="124" width="328" height="292" rx="56" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="4"/>
+    </g>
+    <rect x="166" y="88" width="28" height="68" rx="14" fill="#FFFFFF"/>
+    <rect x="318" y="88" width="28" height="68" rx="14" fill="#FFFFFF"/>
+    <rect x="126" y="224" width="110" height="106" rx="24" fill="url(#mHero)"/>
+    <rect x="146" y="250" width="56" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.92"/>
+    <rect x="146" y="274" width="70" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.52"/>
+    <rect x="252" y="224" width="134" height="66" rx="22" fill="url(#mBlue)"/>
+    <rect x="272" y="246" width="72" height="11" rx="5.5" fill="#FFFFFF" fill-opacity="0.92"/>
+    <rect x="126" y="346" width="110" height="42" rx="16" fill="#B81B31" fill-opacity="0.18"/>
+    <rect x="252" y="306" width="134" height="82" rx="22" fill="#B81B31" fill-opacity="0.18"/>
   </g>
 </svg>

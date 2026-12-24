@@ -16,7 +16,7 @@ const isMobileViewport = () => window.matchMedia && window.matchMedia('(max-widt
 const isTabletViewport = () => window.matchMedia && window.matchMedia('(max-width: 1100px) and (min-width: 769px)').matches;
 
 function updateSegThumb(seg, immediate = false){
-  if(!seg || seg.offsetParent === null) return;
+  if(!seg || !seg.offsetWidth) return;
   let thumb = seg.querySelector(':scope > .seg-thumb');
   if(!thumb){
     thumb = document.createElement('span');
@@ -26,15 +26,54 @@ function updateSegThumb(seg, immediate = false){
   }
   const active = seg.querySelector(':scope > button.on');
   if(!active){ thumb.style.opacity = '0'; return; }
+  const nextX = active.offsetLeft;
+  const prevX = thumb.dataset.x != null ? +thumb.dataset.x : nextX;
+  const moved = !immediate && Math.abs(nextX - prevX) > 2;
+  thumb.dataset.x = String(nextX);
+
   if(immediate) thumb.style.transition = 'none';
   thumb.style.opacity = '1';
   thumb.style.width = active.offsetWidth + 'px';
-  thumb.style.transform = 'translate3d(' + active.offsetLeft + 'px,0,0)';
+  thumb.style.transform = 'translate3d(' + nextX + 'px,0,0)' + (moved ? ' scaleX(1.045) scaleY(.95)' : '');
+  if(moved){
+    thumb.classList.add('morphing');
+    clearTimeout(thumb._morphT);
+    thumb._morphT = setTimeout(() => {
+      thumb.style.transform = 'translate3d(' + nextX + 'px,0,0)';
+      thumb.classList.remove('morphing');
+    }, 135);
+  }
+  if(immediate){ void thumb.offsetWidth; thumb.style.transition = ''; }
+}
+
+function updateMobileTabThumb(immediate = false){
+  const bar = $('mobileTabBar'), thumb = $('mobileTabThumb');
+  if(!bar || !thumb || !bar.offsetWidth) return;
+  const active = bar.querySelector('.mtab.on');
+  if(!active){ thumb.style.opacity = '0'; return; }
+  const nextX = active.offsetLeft;
+  const prevX = thumb.dataset.x != null ? +thumb.dataset.x : nextX;
+  const moved = !immediate && Math.abs(nextX - prevX) > 2;
+  thumb.dataset.x = String(nextX);
+
+  if(immediate) thumb.style.transition = 'none';
+  thumb.style.opacity = '1';
+  thumb.style.width = active.offsetWidth + 'px';
+  thumb.style.transform = 'translate3d(' + nextX + 'px,0,0)' + (moved ? ' scaleX(1.07) scaleY(.94)' : '');
+  if(moved){
+    thumb.classList.add('morphing');
+    clearTimeout(thumb._morphT);
+    thumb._morphT = setTimeout(() => {
+      thumb.style.transform = 'translate3d(' + nextX + 'px,0,0)';
+      thumb.classList.remove('morphing');
+    }, 145);
+  }
   if(immediate){ void thumb.offsetWidth; thumb.style.transition = ''; }
 }
 
 function syncAllSegThumbs(immediate = false){
   document.querySelectorAll('.seg').forEach(seg => updateSegThumb(seg, immediate));
+  updateMobileTabThumb(immediate);
 }
 
 function toast(msg, o = {}){
@@ -67,6 +106,7 @@ function toast(msg, o = {}){
 
 function closePopovers(){
   document.querySelectorAll('.popover.open').forEach(p => p.classList.remove('open'));
+  if(TKB.liquidUI && TKB.liquidUI.closeLiquidMenu) TKB.liquidUI.closeLiquidMenu(false);
 }
 
 function hideTooltip(){
@@ -82,6 +122,7 @@ function openSheet(id){
   el.hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     el.classList.add('open');
+    document.body.classList.add('sheet-active');
     el.querySelectorAll('.seg').forEach(seg => updateSegThumb(seg, true));
   }));
 }
@@ -89,9 +130,11 @@ function openSheet(id){
 function closeSheet(id){
   const el = $(id); if(!el || el.hidden) return;
   el.classList.remove('open');
+  if(!document.querySelector('.sheet.open')) document.body.classList.remove('sheet-active');
   setTimeout(() => {
     if(!el.classList.contains('open')){
       el.hidden = true;
+      if(!document.querySelector('.sheet.open')) document.body.classList.remove('sheet-active');
       if(UI.lastFocus && UI.lastFocus.focus) try{ UI.lastFocus.focus({preventScroll:true}); }catch(e){}
     }
   }, 210);
@@ -105,7 +148,7 @@ function applyTheme(t, animate = false){
   }
   document.documentElement.setAttribute('data-theme', t);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if(metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#0b0c10' : '#e9edf3');
+  if(metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#080a0f' : '#e5ebf4');
   $('icoSun').style.display = (t === 'dark') ? 'inline-block' : 'none';
   $('icoMoon').style.display = (t === 'dark') ? 'none' : 'inline-block';
   saveTheme(t);
@@ -134,11 +177,12 @@ function toggleDrawerOrSidebar(){
   if(Bus.commit) Bus.commit();
 }
 
-function syncMobileNavHighlight(){
+function syncMobileNavHighlight(immediate = false){
   const activeKey = UI.activeMainTab === 'planner' ? UI.mobilePane : UI.activeMainTab;
   document.querySelectorAll('#mobileTabBar .mtab').forEach(b => {
     b.classList.toggle('on', b.dataset.mtab === activeKey);
   });
+  updateMobileTabThumb(immediate);
 }
 
 function switchTab(tab){
@@ -210,11 +254,12 @@ function showCanvasState(which){
   if(which === 'results') requestAnimationFrame(() => syncAllSegThumbs(true));
 }
 
-/* Zero-Reflow Capsule Sheen (cached rect on pointerover + rAF coalesce) */
+/* Zero-Reflow Liquid Glass Pointer Sheen (cached rect on pointerover + rAF coalesce) */
 function initCapsuleSheen(){
+  const SEL = '.glass-capsule, .lg-union, .seg.glass-seg';
   let sheenCap = null, sheenRect = null, sheenRaf = 0, sheenX = 0, sheenY = 0;
   document.addEventListener('pointerover', e => {
-    const cap = e.target.closest && e.target.closest('.glass-capsule');
+    const cap = e.target.closest && e.target.closest(SEL);
     if(cap && cap !== sheenCap){ sheenCap = cap; sheenRect = cap.getBoundingClientRect(); }
   });
   document.addEventListener('pointerout', e => {
@@ -235,7 +280,7 @@ function initCapsuleSheen(){
 }
 
 TKB.motion = {
-  isMobileViewport, isTabletViewport, updateSegThumb, syncAllSegThumbs, toast, closePopovers, hideTooltip, openSheet, closeSheet, applyTheme, closeDrawer, toggleDrawerOrSidebar, syncMobileNavHighlight, switchTab, switchSbTab, switchMobileTab, showCanvasState, initCapsuleSheen
+  isMobileViewport, isTabletViewport, updateSegThumb, updateMobileTabThumb, syncAllSegThumbs, toast, closePopovers, hideTooltip, openSheet, closeSheet, applyTheme, closeDrawer, toggleDrawerOrSidebar, syncMobileNavHighlight, switchTab, switchSbTab, switchMobileTab, showCanvasState, initCapsuleSheen
 };
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

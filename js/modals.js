@@ -113,12 +113,13 @@ function getScheduleRows(sortMode){
   const e = cur(); if(!e) return [];
   const mode = sortMode || UI.sisSortMode || 'priority';
   const cfg = readCfg(), db = getLocalDB();
-  const reserveCourseSet = new Set();
+  const reserveCourseSet = new Set(), missingTNSet = new Set();
   (e.allOpts || e.opts).forEach(o => {
     const c = S.courses[o.hp];
-    if(c && !reserveCourseSet.has(o.hp)){
+    if(c && !reserveCourseSet.has(o.hp) && !missingTNSet.has(o.hp)){
       const h = hierarchyCore(c, cfg, db);
       if(h.hasReserveTN) reserveCourseSet.add(o.hp);
+      if(h.missingTNInFile) missingTNSet.add(o.hp);
     }
   });
 
@@ -140,7 +141,7 @@ function getScheduleRows(sortMode){
       const extraBadges = [r0.teachingType, r0.dotMo ? 'Đợt ' + r0.dotMo : ''].filter(Boolean).join(' · ');
       const isLab = !!o.isTN || !!o.isReserve;
       const sisOrder = isResCourse ? (isLab ? 1 : 2) : 0;
-      const sisStep = isResCourse
+      const sisStep = (isResCourse && primary)
         ? (isLab ? 'Bước 1 · ĐK trước LT+BT' : 'Bước 2 · ĐK sau TN')
         : '';
 
@@ -157,16 +158,19 @@ function getScheduleRows(sortMode){
               }));
       if(primary) primaryMeta = cls;
 
+      const missingTN = primary && missingTNSet.has(r0.hp);
       rows.push({
         code, primary, hp:r0.hp, ten:r0.ten, loai:r0.loai,
-        isLab, isReserve:!!o.isReserve, sisOrder, sisStep,
-        sisBucket:cls.bucket, sisPrio:cls.prio, sisBadge:cls.badge, sisBadgeTone:cls.tone,
+        isLab, isReserve:!!o.isReserve, isNoSchedule:schedLines.length === 0, missingTN, sisOrder, sisStep,
+        sisBucket:cls.bucket, sisPrio:cls.prio,
+        sisBadge:cls.badge || (missingTN ? 'Cần TN · Chưa có lịch' : ''),
+        sisBadgeTone:cls.tone || (missingTN ? 'fast' : ''),
         ghiChu:[r0.ghiChu, r0.chuY, extraBadges].filter(Boolean).join(' · '),
         sched:schedLines.length
           ? schedLines.join('<br>')
           : (o.isReserve
-              ? '<span style="color:var(--green);font-weight:600">Bảo lưu TN (NULL giờ · miễn trùng lịch)</span>'
-              : '<span style="color:var(--purple);font-weight:600">Không cố định giờ</span>')
+              ? '<span style="color:var(--green);font-weight:600">Bảo lưu TN (không chiếm lịch)</span>'
+              : '<span style="color:var(--purple);font-weight:600">Chưa có lịch cố định / Linh hoạt</span>')
       });
     });
   });

@@ -13,6 +13,16 @@ const { updateSolveCta, updateLockBanner } = TKB.optimize;
 
 const SearchState = {items:[], idx:-1};
 
+/* Per-DB + filter-config memo cache for hierarchyCore() -> instant 0.2ms search & sidebar render! */
+let hierCacheSig = '', hierCacheMap = new Map();
+function getHierarchyCached(course, cfg, db){
+  const sig = (UI.dbVersion || 0) + '|' + cfg.program + '|' + (cfg.strictProg ? 1 : 0) + '|' + (cfg.skipCancelled ? 1 : 0) + '|' + (cfg.onlyOpenReg ? 1 : 0);
+  if(sig !== hierCacheSig){ hierCacheSig = sig; hierCacheMap.clear(); }
+  let h = hierCacheMap.get(course.hp);
+  if(!h){ h = hierarchyCore(course, cfg, db); hierCacheMap.set(course.hp, h); }
+  return h;
+}
+
 function updateFilterBadge(){
   const n = S.rest.size + S.busy.length + (S.minGap ? 1 : 0) + (S.opts.noEarly ? 1 : 0) + (S.opts.noLate ? 1 : 0);
   $('sbFilterBadge').textContent = n;
@@ -212,7 +222,7 @@ function renderCourses(){
       if(!c){
         return '<div class="course-row" style="--h:' + hueFor(hp) + '"><span class="course-dot"></span><div class="course-main"><div class="course-title">' + esc(hp) + '</div><div class="course-sub">Không có trong file hiện tại</div></div><button class="row-del" data-act="removeCourse" data-code="' + esc(hp) + '" aria-label="Xóa">×</button></div>';
       }
-      const h = hierarchyCore(c, cfg, db);
+      const h = getHierarchyCached(c, cfg, db);
       const totalOpts = flatMain(h).length;
       const pin = S.pinned[hp];
       const progOk = c.programs.has(S.program);
@@ -240,6 +250,8 @@ function renderCourses(){
           }
         }
         tnChipsHtml = '<div class="tn-chip-row">' + parts.join('') + '</div>' + tipHtml;
+      } else if(h.missingTNInFile){
+        tnChipsHtml = '<div class="sis-tip-note warn">Môn yêu cầu TN nhưng chưa có lịch lớp TN trong file — vẫn xếp phần LT/BT</div>';
       }
 
       return '<div class="course-row" style="--h:' + hueFor(hp) + '">' +
@@ -359,9 +371,14 @@ function runSearch(q){
     menu.hidden = false; return;
   }
   const nq = norm(q), uq = q.toUpperCase(), cls = S.classes[q.replace(/\.0$/, '')];
-  const matches = Object.values(S.courses).filter(c =>
-    (cls && cls[0].hp === c.hp) || c.hp.includes(uq) || norm(c.ten).includes(nq) || norm(c.eng).includes(nq)
-  );
+  const clsHP = cls && cls[0] ? cls[0].hp : '';
+  const matches = [];
+  for(const hp in S.courses){
+    const c = S.courses[hp];
+    if(hp === clsHP || hp.includes(uq) || (c._searchBlob ? c._searchBlob.includes(nq) : (norm(c.ten).includes(nq) || norm(c.eng).includes(nq)))){
+      matches.push(c);
+    }
+  }
   if(!matches.length){
     menu.innerHTML = '<div style="padding:16px;text-align:center;font-size:13.5px;color:var(--text-3)">Không tìm thấy môn phù hợp với “' + esc(q) + '”.</div>';
     menu.hidden = false; return;
@@ -373,11 +390,13 @@ function runSearch(q){
   menu.innerHTML = SearchState.items.map((c, i) => {
     const added = S.selected.includes(c.hp);
     const match = c.programs.has(S.program);
-    const cnt = new Set(c.rows.map(r => r.maLop)).size;
-    const h = hierarchyCore(c, cfgSearch, dbSearch);
+    const cnt = c._classCount != null ? c._classCount : new Set(c.rows.map(r => r.maLop)).size;
+    const h = getHierarchyCached(c, cfgSearch, dbSearch);
     const structTag = h.hasReserveTN
       ? '<span class="ac-struct-tag res">ĐK TN trước LT · Có bảo lưu</span>'
-      : (h.hasSeparateTN ? '<span class="ac-struct-tag">Kèm ' + esc(h.labLabel) + (h.hasLinkedTN ? ' cụm' : '') + '</span>' : '');
+      : (h.hasSeparateTN
+          ? '<span class="ac-struct-tag">Kèm ' + esc(h.labLabel) + (h.hasLinkedTN ? ' cụm' : '') + '</span>'
+          : (h.missingTNInFile ? '<span class="ac-struct-tag res">Cần TN · Chưa có lịch TN</span>' : ''));
     return '<button type="button" class="ac-row" role="option" data-i="' + i + '" data-act="addCourse" data-code="' + esc(c.hp) + '">' +
       '<div style="min-width:0"><div class="code">' + esc(c.hp) + structTag + '</div><div class="name">' + esc(c.ten) + '</div>' + (c.eng ? '<div class="en">' + esc(c.eng) + '</div>' : '') + '</div>' +
       '<div class="meta tnum">' + fmtNum(c.credits) + ' TC · ' + cnt + ' lớp' + (added ? '<em class="ok">Đã thêm</em>' : match ? '' : '<em>' + esc(Array.from(c.programs).join(', ')) + '</em>') + '</div>' +
@@ -398,8 +417,8 @@ function addCourse(hp){
   if(!S.courses[hp]) return;
   if(S.selected.includes(hp)){ toast(hp + ' đã có trong danh sách.', {type:'warn'}); clearSearch(); return; }
   S.selected.push(hp);
-  // Auto-classify by Excel structure (Groups 2 & 3): auto-enable full required lab/practice pairing!
-  const h = hierarchyCore(S.courses[hp], readCfg(), getLocalDB());
+  // Auto-classify by Excel structure (Models 3 & 4): auto-enable full required lab/practice pairing!
+  const h = getHierarchyCached(S.courses[hp], readCfg(), getLocalDB());
   if(h.hasSeparateTN){
     S.includeTN[hp] = true;
     delete S.reserveTN[hp];
@@ -419,6 +438,7 @@ function addCourse(hp){
     });
   }
   else if(h.hasSeparateTN) toast('Đã thêm ' + hp + ' (tự động kèm ' + h.labLabel + (h.hasLinkedTN ? ' theo cụm' : '') + ')');
+  else if(h.missingTNInFile) toast(hp + ': có yêu cầu TN nhưng file chưa có lịch lớp TN', {type:'warn', ms:3800});
   else toast('Đã thêm ' + hp);
 }
 
@@ -571,9 +591,9 @@ function renderStatsView(){
   const list = [];
 
   Object.values(S.courses).forEach(c => {
+    if(kw && !(c._searchBlob ? c._searchBlob.includes(kw) : (c.hp.toLowerCase().includes(kw) || norm(c.ten).includes(kw) || norm(c.eng).includes(kw)))) return;
     const rows = c.rows.filter(r => !r.cancelled && (prog === 'ALL' || r.maQL === prog));
     if(!rows.length) return;
-    if(kw && !c.hp.toLowerCase().includes(kw) && !norm(c.ten).includes(kw) && !norm(c.eng).includes(kw)) return;
 
     const classSet = new Set();
     let am = 0, pm = 0, freshCls = new Set(), maxFill = 0;

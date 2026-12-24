@@ -6,7 +6,7 @@
 const TKB = (root.TKB = root.TKB || {});
 
 const { hasData, getLocalDB, serializeDBForTransfer } = TKB.state;
-const { findCol, ingestRowsToDB } = TKB.utils;
+const { findCol, ingestRowsToDB, weeksToBits3, weeksToMask } = TKB.utils;
 const {
   prepareCore, makeSearcherCore, solveAllCore, countExactSolutionsCore,
   countSolutionsCore, pairConflictsCore, evalRecoveryCore, optimizeScheduleCore, evaluate
@@ -15,14 +15,19 @@ const {
 let jobCounter = 0;
 
 function hydrateOptFromWorker(o){
-  return Object.assign({}, o, {
-    sessions:(o.sessions || []).map(s => Object.assign({}, s, {weeks:new Set(s.weeks || [])}))
+  let dayMask = 0;
+  const sessions = (o.sessions || []).map(s => {
+    const wks = new Set(s.weeks || []);
+    const [b0, b1, b2] = weeksToBits3(wks);
+    dayMask |= (1 << s.thu);
+    return Object.assign({}, s, {weeks:wks, wm0:b0, wm1:b1, wm2:b2, weekMask:weeksToMask(wks)});
   });
+  return Object.assign({}, o, {sessions, dayMask});
 }
 
 function dehydrateOptForWorker(o){
   return Object.assign({}, o, {
-    sessions:(o.sessions || []).map(s => Object.assign({}, s, {weeks:Array.from(s.weeks || [])}))
+    sessions:(o.sessions || []).map(s => Object.assign({}, s, {weeks:Array.from(s.weeks || []), weekMask:undefined}))
   });
 }
 
@@ -190,6 +195,16 @@ async function runSolveAsync(cfg, max, budget = 2600){
     const wRes = await SolverWorker.call({type:'SOLVE', cfg, max, budget});
     if(wRes.error) throw new Error(wRes.error);
     if(wRes.ok){
+      if(wRes.optPool && wRes.listUids){
+        const pool = {};
+        for(const uid in wRes.optPool) pool[uid] = hydrateOptFromWorker(wRes.optPool[uid]);
+        return {
+          ok:true, complete:wRes.complete,
+          fixed:(wRes.fixedUids || []).map(id => pool[id]),
+          noTimeOpts:(wRes.noTimeUids || []).map(id => pool[id]),
+          list:wRes.listUids.map(uids => uids.map(id => pool[id]))
+        };
+      }
       return {
         ok:true, complete:wRes.complete,
         fixed:wRes.fixed.map(hydrateOptFromWorker),

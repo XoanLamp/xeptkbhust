@@ -1,24 +1,27 @@
 /* ==========================================================================
    TKB HUST Service Worker — Fast Offline Support & Safe Vercel Updates
    ========================================================================== */
-const CACHE_NAME = 'tkb-hust-web-v2.8';
+const CACHE_NAME = 'tkb-hust-web-v3.1';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icons/icon.svg',
+  './icons/icon-dark.svg',
   './icons/icon-maskable.svg',
   './css/tokens.css',
   './css/base.css',
   './css/components.css',
   './css/calendar.css',
   './css/responsive.css',
+  './css/liquid-glass.css',
   './js/utils.js',
   './js/storage.js',
   './js/state.js',
   './js/solver-core.js',
   './js/worker-bridge.js',
   './js/motion.js',
+  './js/liquid-ui.js',
   './js/calendar.js',
   './js/drag-swap.js',
   './js/modals.js',
