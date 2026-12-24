@@ -54,7 +54,7 @@ function exportPng(){
   const F = '-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,"Segoe UI",sans-serif';
   const tmp = document.createElement('canvas').getContext('2d');
   tmp.font = '500 14px ' + F;
-  const allCodes = (e.allOpts || e.opts).map(o => o.maLop + (o.isTN ? ' (TN)' : '')).join(', ');
+  const allCodes = (e.allOpts || e.opts).map(o => o.maLop + (o.isReserve ? ' (Bảo lưu TN)' : o.isTN ? ' (TN)' : '')).join(', ');
   const subText = 'Điểm ' + e.score + '/100  ·  ' + e.m.days + ' ngày lên trường  ·  Mã SIS: ' + allCodes;
   const headerLines = wrapCanvasLines(tmp, subText, W - 112);
 

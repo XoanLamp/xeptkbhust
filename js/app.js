@@ -34,7 +34,7 @@ const {
 } = TKB.calendar;
 const { initDragSwap, isDragging, cleanupDragSwap } = TKB.dragSwap;
 const {
-  getScheduleRows, updateSisProgress, openInfoSheet, openInspector, performLiveSwap,
+  getScheduleRows, updateSisProgress, openInfoSheet, openInspector, performLiveSwap, openClusterSheet,
   CfgModal, openConfig, renderConfig, saveConfig,
   openOrModal, updateOrModalPreview, stepOrPick, saveOrGroup, extractSisCodes
 } = TKB.modals;
@@ -147,6 +147,7 @@ function applyPatchWithUndo(cand){
   if('selected' in p) S.selected = p.selected.slice();
   if('orGroups' in p) S.orGroups = p.orGroups.map(g => Object.assign({}, g, {courses:(g.courses || []).slice(), pick:Math.max(1, parseInt(g.pick, 10) || 1)}));
   if('includeTN' in p) S.includeTN = Object.assign({}, p.includeTN);
+  if('reserveTN' in p) S.reserveTN = Object.assign({}, p.reserveTN);
 
   syncControls(); commit(); solve();
   toast('Đã áp dụng: ' + cand.label, {
@@ -454,18 +455,42 @@ const ACTIONS = {
   removeCourse:el => removeCourse(el.dataset.code),
   toggleTN:el => {
     const hp = el.dataset.code;
-    S.includeTN[hp] = !S.includeTN[hp];
+    const wasRes = !!(S.reserveTN && S.reserveTN[hp]);
+    if(wasRes){
+      delete S.reserveTN[hp];
+      S.includeTN[hp] = true;
+    } else {
+      S.includeTN[hp] = !S.includeTN[hp];
+    }
     renderCourses(); commit();
-    toast((S.includeTN[hp] ? 'Đã bật Kèm TN cho ' : 'Đã tắt Kèm TN cho ') + hp);
+    toast((S.includeTN[hp] ? 'Đã bật Kèm TN/TH cho ' : 'Đã tắt Kèm TN/TH cho ') + hp);
+  },
+  toggleReserveTN:el => {
+    const hp = el.dataset.code;
+    const next = !(S.reserveTN && S.reserveTN[hp]);
+    if(next){ S.reserveTN[hp] = true; S.includeTN[hp] = true; }
+    else { delete S.reserveTN[hp]; }
+    renderCourses(); commit();
+    toast(next ? (hp + ': dùng mã lớp Bảo lưu TN (không chiếm lịch)') : (hp + ': chuyển lại xếp kíp TN thật'));
   },
   toggleTNInConfig:() => {
     if(!CfgModal.course) return;
-    S.includeTN[CfgModal.course.hp] = !S.includeTN[CfgModal.course.hp];
+    const hp = CfgModal.course.hp;
+    if(S.reserveTN && S.reserveTN[hp]){ delete S.reserveTN[hp]; S.includeTN[hp] = true; }
+    else { S.includeTN[hp] = !S.includeTN[hp]; }
+    renderConfig(); renderCourses(); commit();
+  },
+  toggleReserveTNInConfig:() => {
+    if(!CfgModal.course) return;
+    const hp = CfgModal.course.hp;
+    const next = !(S.reserveTN && S.reserveTN[hp]);
+    if(next){ S.reserveTN[hp] = true; S.includeTN[hp] = true; }
+    else { delete S.reserveTN[hp]; }
     renderConfig(); renderCourses(); commit();
   },
   clearCourses:() => {
     const bk = snapshot();
-    S.selected = []; S.orGroups = []; S.pinned = {}; S.includeTN = {};
+    S.selected = []; S.orGroups = []; S.pinned = {}; S.includeTN = {}; S.reserveTN = {};
     renderCourses(); commit();
     toast('Đã xóa tất cả học phần.', {action:'Hoàn tác', fn:() => { restore(bk, SORTS); renderAll(); commit(); }});
   },
@@ -534,16 +559,19 @@ const ACTIONS = {
   },
   mobileDay:el => { S.mobileDay = +el.dataset.d; renderCalendar(false); },
   setCalMode:el => {
-    const mode = el.dataset.mode === 'week' ? 'week' : 'day';
+    const m = el.dataset.mode;
+    const mode = (m === 'week' || m === '3day') ? m : 'day';
     if(S.calViewMode === mode) return;
     S.calViewMode = mode;
     renderCalendar(false);
+    if(mode === '3day' && $('calViewport')) $('calViewport').scrollLeft = 0;
     commit();
   },
   toggleCalViewMode:() => {
-    S.calViewMode = (S.calViewMode === 'week') ? 'day' : 'week';
+    S.calViewMode = (S.calViewMode === 'week') ? '3day' : (S.calViewMode === '3day' ? 'day' : 'week');
     renderCalendar(false); commit();
   },
+  toggleAlertRibbon:el => { el.classList.toggle('expanded'); },
   backToPrevSearch:() => backToPrevSearch(),
   colorMode:el => { S.disp.colorMode = el.dataset.cm; syncDisplayControls(); renderCalendar(false); commit(); },
   openInfo:() => openInfoSheet(),
@@ -667,7 +695,7 @@ const ACTIONS = {
     UI.activeOptPreview = null; UI.optPreviewDiffCodes = new Set(); UI.lockBannerDismissed = false; UI.lastSwappedCode = '';
     Object.assign(S, {
       courses:{}, classes:{}, fileName:'', updatedNote:'', demo:false, hasRegStatusCol:false,
-      selected:[], orGroups:[], includeTN:{}, pinned:{}, recent:[], courseHue:{},
+      selected:[], orGroups:[], includeTN:{}, reserveTN:{}, pinned:{}, recent:[], courseHue:{},
       rest:new Set(['8-S','8-C','8-T']), busy:[], minGap:0,
       locked:new Set(), burned:new Set(), weights:Object.assign({}, PREFS.balanced), pref:'balanced',
       disp:{zoom:95, time:true, room:true, code:true, hp:true, type:true, weeks:false, note:false, warnTags:true, colorMode:'course'},
@@ -688,6 +716,20 @@ function initEvents(){
   document.addEventListener('click', e => {
     const actEl = e.target.closest('[data-act]');
     if(actEl){ const fn = ACTIONS[actEl.dataset.act]; if(fn){ fn(actEl, e); return; } }
+    const clTile = e.target.closest('[data-cluster]');
+    if(clTile){
+      if(performance.now() < UI.suppressClickUntil) return;
+      const cl = UI.calClusters[+clTile.dataset.cluster];
+      if(cl) openClusterSheet(cl);
+      return;
+    }
+    const clEv = e.target.closest('[data-cluster-ev]');
+    if(clEv){
+      const s = UI.calSessions[+clEv.dataset.clusterEv];
+      closeSheet('sheet-cluster');
+      if(s) setTimeout(() => openInspector(s), 190);
+      return;
+    }
     const evTile = e.target.closest('[data-ev]');
     if(evTile){
       if(performance.now() < UI.suppressClickUntil) return;
@@ -874,11 +916,13 @@ function initEvents(){
     }
   });
 
-  let lastMobBp = isMobileViewport();
+  let lastMobBp = isMobileViewport(), lastWinW = window.innerWidth;
   window.addEventListener('resize', () => {
     const nowMob = isMobileViewport();
-    if(nowMob !== lastMobBp){
+    const wChanged = Math.abs(window.innerWidth - lastWinW) > 12;
+    if(nowMob !== lastMobBp || (nowMob && S.calViewMode === '3day' && wChanged)){
       lastMobBp = nowMob;
+      lastWinW = window.innerWidth;
       renderTopStatus();
       renderTotalCountBadge();
       if(S.view.length) renderCalendar(false);
@@ -921,7 +965,7 @@ window.__selfTest = function(){
       }
     }
     const all = e.allOpts || e.opts;
-    const keys = all.map(o => o.hp + (o.isTN ? '::TN' : ''));
+    const keys = all.map(o => o.bucketKey || (o.hp + (o.isTN ? '::TN' : '')));
     if(new Set(keys).size !== keys.length) errs.push('Duplicate course/TN bucket #' + idx);
 
     if(!S.quick){
@@ -929,8 +973,11 @@ window.__selfTest = function(){
         if(!S.courses[h]) return;
         if(!all.some(o => o.hp === h && !o.isTN)) errs.push('Missing main course ' + h + ' in #' + idx);
         const hInfo = hierarchyCore(S.courses[h], cfg, getLocalDB());
-        if(S.includeTN[h] && hInfo.hasSeparateTN && !all.some(o => o.hp === h && o.isTN)) errs.push('Missing TN for ' + h + ' in #' + idx);
-        if(!S.includeTN[h] && hInfo.hasSeparateTN && all.some(o => o.hp === h && o.isTN)) errs.push('Unexpected TN for ' + h + ' in #' + idx);
+        const wantRes = !!(S.reserveTN && S.reserveTN[h] && hInfo.hasReserveTN);
+        const wantLab = !!(S.includeTN[h] && !wantRes && hInfo.tnList.length > 0);
+        if(wantRes && !all.some(o => o.hp === h && o.isReserve)) errs.push('Missing Reserve TN for ' + h + ' in #' + idx);
+        if(wantLab && !all.some(o => o.hp === h && o.isTN && !o.isReserve)) errs.push('Missing TN/TH for ' + h + ' in #' + idx);
+        if(!wantRes && !wantLab && hInfo.hasSeparateTN && all.some(o => o.hp === h && o.isTN)) errs.push('Unexpected TN/TH for ' + h + ' in #' + idx);
       });
       S.orGroups.forEach(g => {
         const avail = g.courses.filter(c => !!S.courses[c]);

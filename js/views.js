@@ -125,8 +125,22 @@ function renderCourses(){
       const totalOpts = flatMain(h).length;
       const pin = S.pinned[hp];
       const progOk = c.programs.has(S.program);
-      const tnOn = !!S.includeTN[hp];
+      const resOn = !!(S.reserveTN && S.reserveTN[hp] && h.hasReserveTN);
+      const tnOn = !!(S.includeTN[hp] && !resOn);
       const allNoTime = totalOpts > 0 && flatMain(h).every(o => o.comb.every(r => r.thu == null || r.start == null));
+
+      let tnChipsHtml = '';
+      if(h.hasSeparateTN){
+        const labLbl = h.labLabel || 'TN';
+        const parts = [];
+        if(h.tnList.length){
+          parts.push('<button type="button" class="tn-chip ' + (tnOn ? 'on' : '') + '" data-act="toggleTN" data-code="' + esc(hp) + '">' + (tnOn ? '✓ ' : '+ ') + (h.hasLinkedTN ? ('Kèm ' + labLbl + ' theo cụm (') : ('Kèm ' + labLbl + ' (')) + h.tnList.length + ' kíp)</button>');
+        }
+        if(h.hasReserveTN){
+          parts.push('<button type="button" class="tn-chip res ' + (resOn ? 'on' : '') + '" data-act="toggleReserveTN" data-code="' + esc(hp) + '" title="Dùng mã lớp bảo lưu ảo (không chiếm giờ trên lịch)">' + (resOn ? '✓ ' : '') + 'Đã qua TN (Bảo lưu)</button>');
+        }
+        tnChipsHtml = '<div class="tn-chip-row">' + parts.join('') + '</div>';
+      }
 
       return '<div class="course-row" style="--h:' + hueFor(hp) + '">' +
         '<span class="course-dot"></span>' +
@@ -137,9 +151,10 @@ function renderCourses(){
             '<span class="tnum">· ' + fmtNum(c.credits) + ' TC</span>' +
             (allNoTime ? '<span style="color:var(--purple);font-weight:600">· Đồ án/TT</span>'
               : (pin ? '<span class="pin">· Ghim ' + pin.length + '/' + totalOpts + '</span>' : '<span>· ' + totalOpts + ' lớp</span>')) +
+            (h.hasSeparateBT ? '<span style="color:var(--blue);font-weight:600">· LT+BT rời</span>' : '') +
             (!progOk ? '<span class="warn">· ' + esc(Array.from(c.programs).join('/')) + '</span>' : '') +
           '</div>' +
-          (h.hasSeparateTN ? '<button type="button" class="tn-chip ' + (tnOn ? 'on' : '') + '" data-act="toggleTN" data-code="' + esc(hp) + '">' + (tnOn ? '✓ ' : '+ ') + (h.hasLinkedTN ? 'Kèm TN theo cụm (' : 'Kèm TN (') + h.tnList.length + ' kíp)</button>' : '') +
+          tnChipsHtml +
         '</div>' +
         '<div class="course-acts">' +
           '<button class="row-link" data-act="openConfig" data-code="' + esc(hp) + '">Chọn lớp</button>' +
@@ -277,23 +292,28 @@ function addCourse(hp){
   if(!S.courses[hp]) return;
   if(S.selected.includes(hp)){ toast(hp + ' đã có trong danh sách.', {type:'warn'}); clearSearch(); return; }
   S.selected.push(hp);
-  // Auto-enable Kèm TN if this course has cluster-linked TN (Mã_lớp_kèm pointing to mother LT/LT+BT)
+  // Auto-classify by Excel structure (Groups 2 & 3): auto-enable full required lab/practice pairing!
   const h = hierarchyCore(S.courses[hp], readCfg(), getLocalDB());
-  if(h.hasLinkedTN) S.includeTN[hp] = true;
+  if(h.hasSeparateTN){
+    S.includeTN[hp] = true;
+    delete S.reserveTN[hp];
+  }
   S.recent = [hp].concat(S.recent.filter(x => x !== hp)).slice(0, 8);
   clearSearch(); renderCourses(); if(Bus.commit) Bus.commit();
-  toast('Đã thêm ' + hp + (h.hasLinkedTN ? ' (kèm TN theo cụm)' : ''));
+  if(h.hasReserveTN) toast('Đã thêm ' + hp + ' (kèm ' + h.labLabel + ' · có lớp bảo lưu)');
+  else if(h.hasSeparateTN) toast('Đã thêm ' + hp + ' (tự động kèm ' + h.labLabel + (h.hasLinkedTN ? ' theo cụm' : '') + ')');
+  else toast('Đã thêm ' + hp);
 }
 
 function removeCourse(hp){
   const idx = S.selected.indexOf(hp); if(idx === -1) return;
-  const pin = S.pinned[hp], pinTN = S.pinned[hp + '::TN'], tn = S.includeTN[hp];
-  S.selected.splice(idx, 1); delete S.pinned[hp]; delete S.pinned[hp + '::TN']; delete S.includeTN[hp];
+  const pin = S.pinned[hp], pinTN = S.pinned[hp + '::TN'], tn = S.includeTN[hp], res = S.reserveTN[hp];
+  S.selected.splice(idx, 1); delete S.pinned[hp]; delete S.pinned[hp + '::TN']; delete S.includeTN[hp]; delete S.reserveTN[hp];
   renderCourses(); if(Bus.commit) Bus.commit();
   toast('Đã xóa ' + hp, {action:'Hoàn tác', fn:() => {
     if(!S.selected.includes(hp)){
       S.selected.splice(Math.min(idx, S.selected.length), 0, hp);
-      if(pin) S.pinned[hp] = pin; if(pinTN) S.pinned[hp + '::TN'] = pinTN; if(tn) S.includeTN[hp] = tn;
+      if(pin) S.pinned[hp] = pin; if(pinTN) S.pinned[hp + '::TN'] = pinTN; if(tn) S.includeTN[hp] = tn; if(res) S.reserveTN[hp] = res;
       renderCourses(); if(Bus.commit) Bus.commit();
     }
   }});

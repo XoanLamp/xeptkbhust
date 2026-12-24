@@ -9,7 +9,7 @@ const TKB = (root.TKB = root.TKB || {});
 const {
   DAY_S, DAY_F, EARLY_MAX, LATE_AFTER, EVENING_START, FULL_RATIO, ZONES,
   norm, fmtMin, weeksOverlap, walkInfo, mulberry32, shuffle,
-  makeFreshRegex, isFreshRows
+  makeFreshRegex, isFreshRows, isLabType, detectReserveRow
 } = TKB.utils;
 
 function formatWeekRanges(weekSet){
@@ -49,39 +49,54 @@ function hierarchyCore(course, cfg, db){
     if(cfg.strictProg && hasProg && !rows.some(r => r.maQL === cfg.program)) continue;
     vis[ml] = rows;
   }
-  const isRowTN = r => String(r && r.loai || '').trim().toUpperCase() === 'TN';
-  const isTNClass = ml => isRowTN(vis[ml][0]);
+  const isRowLab = r => isLabType(r && r.loai);
+  const isLabClass = ml => isRowLab(vis[ml][0]);
+  const isReserveClass = ml => vis[ml].every(r => r.thu == null || r.start == null)
+    && vis[ml].some(r => r.isReserve || detectReserveRow(r.thu, r.start, r.phong, r.loai, r.ghiChu, r.chuY));
   const link = ml => {
     const k = all[ml][0].kem;
     if(!k || k === ml || !all[k]) return null;
     if(all[k][0].kem === ml && ml < k) return null;
     return k;
   };
-  // Only non-TN children (BT/TH) absorb their parent LT into a parent->child group.
-  // TN->TN children absorb their parent TN; TN->LT/BT children keep linkedParent to enforce cluster pairing!
+  // Only non-lab children (BT) absorb their parent LT into a parent->child group.
+  // Lab->Lab children absorb their parent Lab; Lab->LT/BT children keep linkedParent to enforce cluster pairing!
   const parents = new Set(), tnParents = new Set();
   for(const ml in vis){
+    if(isReserveClass(ml)) continue;
     const k = link(ml);
     if(!k) continue;
-    if(isTNClass(ml)){ if(isRowTN(all[k][0])) tnParents.add(k); }
+    if(isLabClass(ml)){ if(isRowLab(all[k][0])) tnParents.add(k); }
     else parents.add(k);
   }
 
-  const groups = {}, standalone = [], tnList = [];
+  const groups = {}, standalone = [], tnList = [], reserveList = [];
   for(const ml in vis){
     if(parents.has(ml) || tnParents.has(ml)) continue;
     const rows = vis[ml], first = rows[0];
-    const tnFlag = isTNClass(ml);
     const k = link(ml);
 
-    if(tnFlag){
+    // Group 2 detection: Virtual Reserve Lab class (NULL day/time + "bảo lưu" note, e.g., PH1110/PH1120)
+    if(isReserveClass(ml)){
+      reserveList.push({
+        maLop:ml, parent:null, linkedParent:null, loai:first.loai || 'TN', ghiChu:first.ghiChu || 'Lớp bảo lưu TN', chuY:first.chuY || '',
+        maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
+        canTN:false, trangThai:first.trangThai || '',
+        notOpenReg:rows.some(r => !!r.notOpenReg), regClosed:rows.some(r => !!r.regClosed),
+        sldk:first.sldk, slmax:first.slmax, fresh:false, isTN:true, isReserve:true,
+        rows, parentRows:[], comb:rows
+      });
+      continue;
+    }
+
+    if(isLabClass(ml)){
       let validParent = null, tnPRows = [];
       if(k){
         let pCheck = all[k].slice();
         if(cfg.skipCancelled) pCheck = pCheck.filter(r => !r.cancelled);
         if(cfg.onlyOpenReg) pCheck = pCheck.filter(r => !r.notOpenReg && (!db.hasRegStatusCol || norm(r.trangThai || '').includes('dang ky')));
         if(!pCheck.length) continue;
-        if(isRowTN(all[k][0])) tnPRows = pCheck;
+        if(isRowLab(all[k][0])) tnPRows = pCheck;
         else validParent = k;
       }
       const comb = rows.concat(tnPRows);
@@ -90,7 +105,7 @@ function hierarchyCore(course, cfg, db){
         maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
         canTN:false, trangThai:first.trangThai || '',
         notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
-        sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:true,
+        sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:true, isReserve:false,
         rows, parentRows:tnPRows, comb
       });
       continue;
@@ -109,20 +124,46 @@ function hierarchyCore(course, cfg, db){
       maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
       canTN:comb.some(r => !!r.canTN), trangThai:first.trangThai || '',
       notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
-      sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:false,
+      sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:false, isReserve:false,
       rows, parentRows:pRows, comb
     };
     if(k){ (groups[k] = groups[k] || {code:k, parentRows:pRows, list:[]}).list.push(opt); }
     else standalone.push(opt);
   }
+
+  // Edge case: Unlinked LT + BT split (course has pure LT AND pure BT without Mã_lớp_kèm and without LT+BT)
+  let unlinkedBT = [];
+  if(Object.keys(groups).length === 0 && standalone.length >= 2){
+    const types = new Set(standalone.map(o => String(o.loai || '').trim().toUpperCase()));
+    if(types.has('LT') && types.has('BT') && !types.has('LT+BT')){
+      unlinkedBT = standalone.filter(o => String(o.loai || '').trim().toUpperCase() === 'BT');
+      const restMain = standalone.filter(o => String(o.loai || '').trim().toUpperCase() !== 'BT');
+      standalone.length = 0;
+      restMain.forEach(o => standalone.push(o));
+    }
+  }
+
   const mainCount = Object.values(groups).reduce((s, g) => s + g.list.length, 0) + standalone.length;
+  // Group 1: Standalone lab/practice course (e.g., MSE3019, CH1011, EE2011, PE1024) — no LT/BT classes
   if(mainCount === 0 && tnList.length > 0){
     tnList.forEach(o => { o.isTN = false; o.linkedParent = null; standalone.push(o); });
     tnList.length = 0;
   }
-  const hasSeparateTN = (mainCount > 0 && tnList.length > 0);
+
+  const hasReserveTN = (mainCount > 0 && reserveList.length > 0);
+  const hasSeparateTN = (mainCount > 0 && (tnList.length > 0 || reserveList.length > 0));
   const hasLinkedTN = hasSeparateTN && tnList.some(o => !!o.linkedParent);
-  return {groups, standalone, tnList, hasSeparateTN, hasLinkedTN};
+  const hasSeparateBT = unlinkedBT.length > 0;
+  const structureKind = !hasSeparateTN ? 'single' : (hasReserveTN ? 'integrated_reserve' : 'integrated');
+
+  const labTypes = new Set(tnList.concat(reserveList).map(o => String(o.loai || 'TN').trim().toUpperCase()));
+  const labLabel = (labTypes.has('TN') && labTypes.has('TH')) ? 'TN/TH' : (labTypes.has('TH') && !labTypes.has('TN') ? 'TH' : 'TN');
+
+  return {
+    groups, standalone, unlinkedBT, tnList, reserveList,
+    hasSeparateBT, hasSeparateTN, hasLinkedTN, hasReserveTN,
+    structureKind, labLabel
+  };
 }
 
 function flatMain(h){
@@ -194,7 +235,7 @@ function makeOptCore(raw, course, locked, uidObj, bucketKey){
   const slmaxEff = raw.slmax || (raw.parentRows && raw.parentRows[0] ? raw.parentRows[0].slmax : null);
   return {
     uid:++uidObj.n, maLop:raw.maLop, parent:raw.parent, linkedParent:raw.linkedParent || null, hp:course.hp, ten:course.ten,
-    isTN:!!raw.isTN, bucketKey:bucketKey || (raw.isTN ? course.hp + '::TN' : course.hp),
+    isTN:!!raw.isTN, isReserve:!!raw.isReserve, bucketKey:bucketKey || (raw.isTN ? course.hp + '::TN' : course.hp),
     fresh:raw.fresh, locked, sessions, rows:raw.comb, fill, slmax:slmaxEff,
     smallCap:(fill == null && slmaxEff != null && slmaxEff < 45),
     internal
@@ -276,26 +317,30 @@ function prepareCore(cfg, db){
     let raw = null;
     for(const g of Object.values(h.groups)){ raw = g.list.find(o => o.maLop === code); if(raw) break; }
     if(!raw) raw = h.standalone.find(o => o.maLop === code);
+    if(!raw) raw = h.unlinkedBT.find(o => o.maLop === code);
     if(!raw) raw = h.tnList.find(o => o.maLop === code);
+    if(!raw) raw = h.reserveList.find(o => o.maLop === code);
     if(!raw){
-      const isTN = String(rows[0].loai || '').trim().toUpperCase() === 'TN' && h.hasSeparateTN;
+      const isLab = isLabType(rows[0].loai) && h.hasSeparateTN;
+      const isRes = rows.every(r => r.thu == null || r.start == null) && rows.some(r => r.isReserve || detectReserveRow(r.thu, r.start, r.phong, r.loai, r.ghiChu, r.chuY));
       const k = rows[0].kem;
-      const pr = (!isTN && k && k !== code && db.classes[k]) ? db.classes[k] : [];
+      const pr = (!isLab && !isRes && k && k !== code && db.classes[k]) ? db.classes[k] : [];
       const comb = rows.concat(pr);
       raw = {
-        maLop:code, parent:pr.length ? k : null, linkedParent:(isTN && k && k !== code && db.classes[k]) ? k : null,
+        maLop:code, parent:pr.length ? k : null, linkedParent:(isLab && !isRes && k && k !== code && db.classes[k]) ? k : null,
         loai:rows[0].loai, ghiChu:rows[0].ghiChu, chuY:rows[0].chuY || '',
         maQL:rows[0].maQL, teachingType:rows[0].teachingType || '', dotMo:rows[0].dotMo || '',
         notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
-        rows, parentRows:pr, comb, fresh:isFreshRows(comb, re), isTN, sldk:rows[0].sldk, slmax:rows[0].slmax
+        rows, parentRows:pr, comb, fresh:isFreshRows(comb, re), isTN:(isLab || isRes), isReserve:isRes, sldk:rows[0].sldk, slmax:rows[0].slmax
       };
     }
-    const bKey = raw.isTN ? (hp + '::TN') : hp;
+    const isUnlinkedBT = h.hasSeparateBT && !raw.isTN && String(raw.loai || '').trim().toUpperCase() === 'BT';
+    const bKey = raw.isTN ? (hp + '::TN') : (isUnlinkedBT ? (hp + '::BT') : hp);
     if(raw.isTN){
       autoTN[hp] = true;
       if(raw.linkedParent && !lockedParent[hp]) lockedParent[hp] = raw.linkedParent;
     }
-    if(lockedExact[bKey]) return {ok:false, kind:'dup', a:lockedExact[bKey].maLop, b:code, hp:raw.isTN ? hp + ' (TN)' : hp};
+    if(lockedExact[bKey]) return {ok:false, kind:'dup', a:lockedExact[bKey].maLop, b:code, hp:raw.isTN ? hp + ' (' + h.labLabel + ')' : hp};
     lockedExact[bKey] = makeOptCore(raw, course, true, uidObj, bKey);
   }
 
@@ -443,14 +488,25 @@ function prepareCore(cfg, db){
   }
 
   // 2. Individual courses
+  const reserveMap = cfg.reserveTN || {};
   const regularHPs = Array.from(new Set(cfg.selected.concat(Object.keys(lockedParent)))).filter(hp => !inOrSet.has(hp));
   for(const hp of regularHPs){
     const course = db.courses[hp];
     if(!course){ bad.push({hp, name:hp, parts:['không có trong file dữ liệu hiện tại']}); continue; }
     const h = hierarchyCore(course, cfg, db);
     if(!lockedExact[hp]) processBucket(hp, course, flatMain(h), hp, hp, lockedParent[hp]);
-    if(autoTN[hp] && h.hasSeparateTN && !lockedExact[hp + '::TN']){
-      processBucket(hp, course, h.tnList, hp + '::TN', hp + ' (TN)', null);
+    if(h.hasSeparateBT && !lockedExact[hp + '::BT']){
+      processBucket(hp, course, h.unlinkedBT, hp + '::BT', hp + ' (BT)', null);
+    }
+    if(!lockedExact[hp + '::TN']){
+      if(reserveMap[hp] && h.hasReserveTN){
+        // Group 2 Virtual Reserve Lab (NULL time — bypasses conflict checks & emits exact SIS reserve code!)
+        const pinTN = cfg.pinned[hp + '::TN'];
+        const chosenRes = (pinTN && h.reserveList.find(o => pinTN.includes(o.maLop))) || h.reserveList[0];
+        if(chosenRes) noTimeOpts.push(makeOptCore(chosenRes, course, false, uidObj, hp + '::TN'));
+      } else if(autoTN[hp] && h.tnList.length > 0){
+        processBucket(hp, course, h.tnList, hp + '::TN', hp + ' (' + h.labLabel + ')', null);
+      }
     }
   }
 
@@ -873,9 +929,15 @@ function buildRecoveryCandidatesCore(cfg, db, includeCourseDrop){
   if(restArr.length > 1) list.push({cat:'settings', label:'Mở toàn bộ lịch nghỉ (' + restArr.length + ' buổi)', patch:{rest:[]}});
 
   Object.keys(cfg.includeTN || {}).forEach(hp => {
-    if(cfg.includeTN[hp]){
+    if(cfg.includeTN[hp] && !(cfg.reserveTN && cfg.reserveTN[hp])){
+      const c = db.courses[hp];
+      const h = c ? hierarchyCore(c, cfg, db) : null;
+      if(h && h.hasReserveTN){
+        const nextRes = Object.assign({}, cfg.reserveTN, {[hp]:true});
+        list.push({cat:'settings', label:'Chuyển ' + hp + ' sang lớp Bảo lưu TN (nếu đã qua TN kỳ trước)', patch:{reserveTN:nextRes}});
+      }
       const nextTN = Object.assign({}, cfg.includeTN); nextTN[hp] = false;
-      list.push({cat:'settings', label:'Tạm tắt “Kèm TN” cho học phần ' + hp, patch:{includeTN:nextTN}});
+      list.push({cat:'settings', label:'Tạm tắt “Kèm ' + (h ? h.labLabel : 'TN') + '” cho học phần ' + hp, patch:{includeTN:nextTN}});
     }
   });
 

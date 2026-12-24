@@ -156,7 +156,13 @@ async function parseExcelOnMainThread(arrayBuffer, fileName, onProgress){
       return;
     }
     try{
-      const wb = XLSX.read(new Uint8Array(arrayBuffer), {type:'array'});
+      let wb;
+      if(/\.csv$/i.test(fileName || '')){
+        const txt = new TextDecoder('utf-8').decode(new Uint8Array(arrayBuffer));
+        wb = XLSX.read(txt, {type:'string', raw:true});
+      } else {
+        wb = XLSX.read(new Uint8Array(arrayBuffer), {type:'array'});
+      }
       if(onProgress) onProgress(80, 'Đang chuẩn hóa dữ liệu học phần HUST…');
       for(const name of wb.SheetNames){
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:''});

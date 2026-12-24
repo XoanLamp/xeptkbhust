@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="./css/responsive.css">
   <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
-<body data-mobile-pane="courses" data-cal-view="day">
+<body data-mobile-pane="courses" data-cal-view="3day">
 
 <!-- ========================================================================
      TOP FLOATING LIQUID GLASS BAR
@@ -332,7 +332,8 @@
               </div>
 
               <div class="seg mobile-cal-seg" id="calModeSeg" aria-label="Chế độ xem lịch">
-                <button class="on" data-act="setCalMode" data-mode="day">Ngày</button>
+                <button data-act="setCalMode" data-mode="day">Ngày</button>
+                <button class="on" data-act="setCalMode" data-mode="3day">3 ngày</button>
                 <button data-act="setCalMode" data-mode="week">Tuần</button>
               </div>
             </div>
@@ -421,7 +422,7 @@
           </div>
 
           <div class="notime-strip" id="noTimeStrip" hidden></div>
-          <div class="alert-ribbon" id="alertRibbon" hidden></div>
+          <div class="alert-ribbon" id="alertRibbon" data-act="toggleAlertRibbon" hidden></div>
 
           <!-- Mobile Day Switcher Strip (ONLY visible in Day mode on phones <= 768px) -->
           <div class="mobile-day-strip" id="mobileDayStrip">
@@ -879,7 +880,7 @@
 
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="btn btn-primary btn-block" data-act="pickFile">Chọn file Excel mới (.xlsx / .xls / .csv)</button>
-        <button class="btn btn-tinted btn-block" data-act="startDemoFromSheet">Dùng dữ liệu mẫu HUST (12 học phần)</button>
+        <button class="btn btn-tinted btn-block" data-act="startDemoFromSheet">Dùng dữ liệu mẫu HUST (14 học phần)</button>
       </div>
 
       <div style="font-size:12.5px;color:var(--text-3);line-height:1.5;padding:0 2px">
@@ -887,6 +888,21 @@
       </div>
     </div>
     <div class="sheet-foot"><span></span><button class="btn btn-quiet btn-sm" data-act="closeSheet">Đóng</button></div>
+  </div>
+</div>
+
+<!-- SHEET 9: CỤM LỚP XEN KẼ TRÙNG KHUNG GIỜ (STACKED CLUSTER INSPECTOR) -->
+<div class="sheet" id="sheet-cluster" hidden role="dialog" aria-modal="true" aria-labelledby="clusterTitle">
+  <div class="sheet-box sm">
+    <div class="sheet-head">
+      <h3 id="clusterTitle">Các lớp học xen kẽ</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body" id="clusterBody" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div class="sheet-foot">
+      <span style="font-size:12.5px;color:var(--text-3)">Chạm vào môn bất kỳ để xem chi tiết, chép mã hoặc đổi lớp</span>
+      <button class="btn btn-primary btn-sm" data-act="closeSheet">Đóng</button>
+    </div>
   </div>
 </div>
 

@@ -71,7 +71,14 @@ function buildDemoDB(){
     ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','Nha B-102','TN','30',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
     ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C5-301A','TN','31',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
     ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C14B','TN','32',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
-    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C5-10-101','TN','34',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB']
+    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C5-10-101','TN','34',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
+
+    // PH1110 (Nhóm 2: Tích hợp có Lớp bảo lưu TN ảo NULL giờ + 2 kíp TN thật)
+    ['172101','172101','PH1110','Vật lý đại cương I','General Physics I','3(2-1-1-6)',2,'12:30-14:55','','','','D9-201','LT+BT',W,Std,'Toàn trường','',90,120,R,'TN','Offline','AB'],
+    ['172102','172102','PH1110','Vật lý đại cương I','General Physics I','3(2-1-1-6)',6,'06:45-09:10','','','','D6-102','LT+BT',W,Std,'Toàn trường','',75,120,R,'TN','Offline','AB'],
+    ['771101','771101','PH1110','Vật lý đại cương I','General Physics I','3(2-1-1-6)',4,'15:05-17:30','','','','D3-201','TN','28,30,32,34,36',Std,'Kíp TN tuần chẵn','',18,24,R,'','Offline','AB'],
+    ['771102','771102','PH1110','Vật lý đại cương I','General Physics I','3(2-1-1-6)',5,'15:05-17:30','','','','D3-201','TN','29,31,35,37,39',Std,'Kíp TN tuần lẻ','',16,24,R,'','Offline','AB'],
+    ['771199','771199','PH1110','Vật lý đại cương I','General Physics I','3(2-1-1-6)','','','','','','','TN','',Std,'Lớp bảo lưu thí nghiệm (đã qua TN kỳ trước)','',40,200,R,'','Offline','AB']
   ];
   return ingestRowsToDB(rows, 1, 'TKB20262-Demo.xlsx', true);
 }

@@ -59,7 +59,7 @@ const IDB = {
 function snapshot(){
   return {
     v:2, program:S.program, selected:S.selected.slice(), orGroups:S.orGroups.slice(),
-    includeTN:Object.assign({}, S.includeTN), pinned:Object.assign({}, S.pinned),
+    includeTN:Object.assign({}, S.includeTN), reserveTN:Object.assign({}, S.reserveTN), pinned:Object.assign({}, S.pinned),
     recent:S.recent.slice(), courseHue:Object.assign({}, S.courseHue),
     rest:Array.from(S.rest), busy:S.busy.slice(), minGap:S.minGap,
     locked:Array.from(S.locked), burned:Array.from(S.burned),
@@ -81,6 +81,7 @@ function restore(o, validSortKeys){
       pick:Math.max(1, Math.min(g.courses.length, parseInt(g.pick, 10) || 1))
     }));
   if(o.includeTN && typeof o.includeTN === 'object') S.includeTN = Object.assign({}, o.includeTN);
+  if(o.reserveTN && typeof o.reserveTN === 'object') S.reserveTN = Object.assign({}, o.reserveTN);
   if(o.pinned && typeof o.pinned === 'object') S.pinned = Object.assign({}, o.pinned);
   if(Array.isArray(o.recent)) S.recent = o.recent.slice();
   if(o.courseHue && typeof o.courseHue === 'object') S.courseHue = Object.assign({}, o.courseHue);
@@ -99,7 +100,7 @@ function restore(o, validSortKeys){
     .map(p => Object.assign({isRegistered:false}, p));
   if(Array.isArray(o.sisDone)) S.sisDone = new Set(o.sisDone);
   if(typeof o.sidebarCollapsed === 'boolean') S.sidebarCollapsed = o.sidebarCollapsed;
-  if(o.calViewMode === 'day' || o.calViewMode === 'week') S.calViewMode = o.calViewMode;
+  if(o.calViewMode === 'day' || o.calViewMode === '3day' || o.calViewMode === 'week') S.calViewMode = o.calViewMode;
 }
 
 function loadSavedState(validSortKeys){

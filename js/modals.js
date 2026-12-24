@@ -5,10 +5,10 @@
 'use strict';
 const TKB = (root.TKB = root.TKB || {});
 
-const { S, UI, $, Bus, cur, hasData, readCfg, getLocalDB } = TKB.state;
+const { S, UI, $, Bus, cur, hasData, hueFor, readCfg, getLocalDB } = TKB.state;
 const {
   DAY_S, DAY_F, ZONES, EARLY_MAX, LATE_AFTER, FULL_RATIO,
-  norm, esc, fmtMin, fmtNum, combNK
+  norm, esc, fmtMin, fmtNum, combNK, shortWeekTag
 } = TKB.utils;
 const { hierarchyCore, flatMain, formatRoomSummary } = TKB.solverCore;
 const { toast, openSheet, closeSheet, updateSegThumb } = TKB.motion;
@@ -51,7 +51,11 @@ function getScheduleRows(){
       rows.push({
         code, primary:(code === o.maLop), hp:r0.hp, ten:r0.ten, loai:r0.loai,
         ghiChu:[r0.ghiChu, r0.chuY, extraBadges].filter(Boolean).join(' · '),
-        sched:schedLines.length ? schedLines.join('<br>') : '<span style="color:var(--purple);font-weight:600">Không cố định giờ</span>'
+        sched:schedLines.length
+          ? schedLines.join('<br>')
+          : (o.isReserve
+              ? '<span style="color:var(--green);font-weight:600">Bảo lưu TN (NULL giờ · miễn trùng lịch)</span>'
+              : '<span style="color:var(--purple);font-weight:600">Không cố định giờ</span>')
       });
     });
   });
@@ -176,6 +180,31 @@ function performLiveSwap(idx){
   swapScheduleOption(fromOpt, toOpt);
 }
 
+/* --- MODAL 2B: STACKED CLUSTER INSPECTOR (CÁC LỚP XEN KẼ TRÙNG KHUNG GIỜ) --- */
+function openClusterSheet(cluster){
+  if(!cluster || !cluster.items || !cluster.items.length) return;
+  $('clusterTitle').textContent = (cluster.clash ? 'Lớp trùng giờ · ' : 'Lịch xen kẽ · ') + DAY_F[cluster.thu] + ' (' + fmtMin(cluster.start) + '–' + fmtMin(cluster.end) + ')';
+  $('clusterBody').innerHTML = cluster.items.map(s => {
+    const evIdx = UI.calSessions.indexOf(s);
+    const wTag = shortWeekTag(s.weeks) || (s.tuan ? 'Tuần ' + s.tuan : 'Cả kỳ');
+    const badges = [];
+    if(S.disp.warnTags && s.fresh) badges.push('<span class="ev-warn-tag fresh">K' + S.maxK + '</span>');
+    if(S.disp.warnTags && s.notOpenReg) badges.push('<span class="ev-warn-tag reg">' + (s.regClosed ? 'Hết ĐK' : 'Chưa ĐK') + '</span>');
+    badges.push('<span class="ev-type">' + esc(s.loai) + '</span>');
+    return '<button type="button" class="cluster-item-card" data-cluster-ev="' + evIdx + '" style="--h:' + hueFor(s.hp, s.loai) + '">' +
+      '<div class="ci-top"><strong class="tnum">' + fmtMin(s.start) + ' – ' + fmtMin(s.end) + '</strong><span class="ev-badges">' + badges.join('') + '</span></div>' +
+      '<div class="ci-title">' + (s.locked ? '• ' : '') + esc(s.ten) + '</div>' +
+      '<div class="ci-meta">' +
+        '<span class="mday-pill">' + esc(wTag) + '</span>' +
+        '<span class="mday-pill">' + esc(s.phong || 'Chưa xếp') + '</span>' +
+        '<span class="mday-pill mono">' + esc(s.maLop) + '</span>' +
+        '<span style="font-weight:700">' + esc(s.hp) + '</span>' +
+      '</div>' +
+    '</button>';
+  }).join('');
+  openSheet('sheet-cluster');
+}
+
 /* --- MODAL 3: MULTI-TIER CLASS PICKER (LT->BT + SEPARATE TN + DEEP HUST FILTERS) --- */
 const CfgModal = {
   course:null, draftMain:new Set(), allMain:[], draftTN:new Set(), allTN:[],
@@ -279,13 +308,23 @@ function renderConfig(){
 
   if(h.hasSeparateTN){
     const tnFilt = h.tnList.filter(o => cfgMatches(o, kw, exKw));
-    const tnOn = !!S.includeTN[CfgModal.course.hp];
+    const resOn = !!(S.reserveTN && S.reserveTN[CfgModal.course.hp] && h.hasReserveTN);
+    const tnOn = !!(S.includeTN[CfgModal.course.hp] && !resOn);
+    const labLbl = h.labLabel || 'TN';
+    let resBanner = '';
+    if(h.hasReserveTN){
+      const resCodes = h.reserveList.map(o => o.maLop).join(', ');
+      resBanner = '<div style="padding:11px 14px;border-bottom:0.5px solid var(--sep);background:' + (resOn ? 'var(--green-tint)' : 'var(--surface-2)') + ';display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+        '<div style="font-size:13px"><strong style="color:var(--green)">Phát hiện lớp Bảo lưu ' + labLbl + ' ảo (NULL giờ):</strong> <span class="mono" style="font-weight:700">' + esc(resCodes) + '</span><div style="font-size:12px;color:var(--text-3);margin-top:2px">Nếu đã qua TN kỳ trước, bật nút này để gắn mã bảo lưu vào DS đăng ký SIS mà không chiếm lịch.</div></div>' +
+        '<button class="btn ' + (resOn ? 'btn-primary' : 'btn-tinted') + ' btn-xs" data-act="toggleReserveTNInConfig">' + (resOn ? '✓ Đang dùng lớp Bảo lưu' : 'Đã qua TN · Dùng mã bảo lưu') + '</button>' +
+      '</div>';
+    }
     html += '<div class="lt-card" style="border-color:rgba(110,63,214,.35)"><div class="lt-head" style="background:var(--purple-tint)">' +
-      '<div><strong style="color:var(--purple)">Kíp Thí nghiệm (TN) — ' + tnFilt.length + ' / ' + h.tnList.length + ' lớp</strong>' +
+      '<div><strong style="color:var(--purple)">Kíp ' + (labLbl === 'TH' ? 'Thực hành (TH)' : 'Thí nghiệm (' + labLbl + ')') + ' — ' + tnFilt.length + ' / ' + h.tnList.length + ' lớp</strong>' +
       (h.hasLinkedTN ? ' <span class="count-pill blue" style="margin-left:6px">Tự ghép đúng cụm lớp mẹ</span>' : '') + '</div>' +
-      '<button class="btn ' + (tnOn ? 'btn-purple' : 'btn-quiet') + ' btn-xs" data-act="toggleTNInConfig">' + (tnOn ? '✓ Đang bật Kèm TN' : '+ Bật xếp Kèm TN') + '</button>' +
-    '</div><div class="bt-grid">' +
-      (tnFilt.length ? tnFilt.map(o => cfgTileHtml(o, true)).join('') : '<div style="padding:14px;color:var(--text-3)">Không có kíp TN nào khớp bộ lọc.</div>') +
+      '<button class="btn ' + (tnOn ? 'btn-purple' : 'btn-quiet') + ' btn-xs" data-act="toggleTNInConfig">' + (tnOn ? ('✓ Đang bật Kèm ' + labLbl) : ('+ Bật xếp Kèm ' + labLbl)) + '</button>' +
+    '</div>' + resBanner + '<div class="bt-grid">' +
+      (tnFilt.length ? tnFilt.map(o => cfgTileHtml(o, true)).join('') : '<div style="padding:14px;color:var(--text-3)">Không có kíp ' + labLbl + ' nào khớp bộ lọc.</div>') +
     '</div></div>';
   }
 
@@ -408,7 +447,7 @@ function extractSisCodes(raw){
 }
 
 TKB.modals = {
-  getScheduleRows, updateSisProgress, openInfoSheet, openInspector, performLiveSwap, CfgModal, openConfig, renderConfig, saveConfig, updateOrModalPreview, openOrModal, stepOrPick, saveOrGroup, extractSisCodes
+  getScheduleRows, updateSisProgress, openInfoSheet, openInspector, performLiveSwap, openClusterSheet, CfgModal, openConfig, renderConfig, saveConfig, updateOrModalPreview, openOrModal, stepOrPick, saveOrGroup, extractSisCodes
 };
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

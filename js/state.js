@@ -5,7 +5,7 @@
 'use strict';
 const TKB = (root.TKB = root.TKB || {});
 
-const { makeFreshRegex, norm } = TKB.utils;
+const { makeFreshRegex, norm, detectReserveRow } = TKB.utils;
 
 const KEY = 'hust_tkb_liquid_v1';
 const LEGACY_KEY_V2 = 'hust_tkb_liquid_v2';
@@ -19,7 +19,7 @@ const PREFS = {
 
 const S = {
   courses:{}, classes:{}, maxK:71, minWeek:null, fileName:'', updatedNote:'', demo:false, hasRegStatusCol:false,
-  selected:[], orGroups:[], includeTN:{}, pinned:{}, recent:[], courseHue:{},
+  selected:[], orGroups:[], includeTN:{}, reserveTN:{}, pinned:{}, recent:[], courseHue:{},
   program:'CT CHUẨN',
   rest:new Set(['8-S','8-C','8-T']), busy:[], minGap:0,
   locked:new Set(), burned:new Set(),
@@ -38,12 +38,13 @@ const S = {
   statsProg:'ALL', statsLimit:120,
   sidebarCollapsed:false,
   mobileDay:2,
-  calViewMode:'day' // 'day' or 'week' on mobile phones
+  calViewMode:'3day' // 'day' | '3day' | 'week' on mobile phones
 };
 
 const UI = {
   freshRe:makeFreshRegex(71),
   calSessions:[],
+  calClusters:[],
   calGeo:{T0:390, T1:1065, PX:1, days:[2,3,4,5,6,7]},
   lastSwappedCode:'',
   optPreviewDiffCodes:new Set(),
@@ -88,7 +89,7 @@ function readCfg(over){
   const o = S.opts;
   return Object.assign({
     program:S.program, selected:S.selected.slice(), orGroups:S.orGroups.slice(),
-    includeTN:Object.assign({}, S.includeTN), pinned:Object.assign({}, S.pinned),
+    includeTN:Object.assign({}, S.includeTN), reserveTN:Object.assign({}, S.reserveTN), pinned:Object.assign({}, S.pinned),
     locked:Array.from(S.locked), burned:Array.from(S.burned),
     rest:Array.from(S.rest), busy:S.busy.slice(),
     alt:o.alt, skipFresh:o.skipFresh, strictProg:o.strictProg,
@@ -134,6 +135,9 @@ function hydrateDBIntoState(db){
         cyN.includes('chua mo dang ky') || cyN.includes('chua mo dk') ||
         (!!ttN && !ttN.includes('dang ky'))
       );
+    }
+    if(out.isReserve === undefined){
+      out.isReserve = detectReserveRow(out.thu, out.start, out.phong, out.loai, out.ghiChu, out.chuY);
     }
     return out;
   };

@@ -107,14 +107,23 @@ function weeksOverlap(a, b){
 }
 
 function shortWeekTag(weeks){
-  const arr = weeks instanceof Set ? Array.from(weeks) : (Array.isArray(weeks) ? weeks : []);
+  const arr = (weeks instanceof Set ? Array.from(weeks) : (Array.isArray(weeks) ? weeks : [])).slice().sort((a, b) => a - b);
   if(!arr.length) return '';
   if(arr.length >= 14) return '';
   const allEven = arr.every(w => w % 2 === 0);
   const allOdd = arr.every(w => w % 2 === 1);
   if(arr.length >= 3 && allEven) return 'Chẵn';
   if(arr.length >= 3 && allOdd) return 'Lẻ';
-  return arr.length + ' tuần';
+  // Compact exact week range (e.g. "T.27-30" or "T.28-32,34") so alternating labs are immediately clear!
+  const parts = [];
+  let s = arr[0], p = arr[0];
+  for(let i = 1; i < arr.length; i++){
+    if(arr[i] === p + 1) p = arr[i];
+    else { parts.push(s === p ? String(s) : (s + '-' + p)); s = p = arr[i]; }
+  }
+  parts.push(s === p ? String(s) : (s + '-' + p));
+  const rng = 'T.' + parts.join(',');
+  return rng.length <= 11 ? rng : (arr.length + ' tuần');
 }
 
 function zoneOf(room){
@@ -173,6 +182,17 @@ function isFreshRow(r, re){
 
 function isFreshRows(rows, re){
   return rows.some(r => isFreshRow(r, re));
+}
+
+function isLabType(loai){
+  const t = String(loai || '').trim().toUpperCase().replace(/\s+/g, '');
+  return t === 'TN' || t === 'TH' || t === 'TN+TH' || t === 'TH+TN';
+}
+
+function detectReserveRow(thu, start, phong, loai, gc, cy){
+  if(thu != null && start != null) return false;
+  const blob = norm((gc || '') + ' ' + (cy || '') + ' ' + (loai || '') + ' ' + (phong || ''));
+  return /bao\s*luu|da\s*qua\s*t[nh]|mien\s*t[nh]|\bbl\s*t[nh]\b/.test(blob);
 }
 
 function findCol(headers, pats, exactOnly){
@@ -265,14 +285,17 @@ function ingestRowsToDB(rows, hi, name, demo){
     }
 
     const weeksArr = Array.from(parseWeeks(tuan));
+    const phongClean = /^(null|-|—|none)$/i.test(cell(r, c.phong)) ? '' : cell(r, c.phong);
+    const loaiVal = cell(r, c.loai) || 'LT';
+    const isReserve = detectReserveRow(thu, tg ? tg.s : null, phongClean, loaiVal, gc, cy);
     const row = {
       maLop:lop, kem, hp, ten, thu,
       start:tg ? tg.s : null, end:tg ? tg.e : null, tg:cell(r, c.tg),
-      phong:cell(r, c.phong), loai:cell(r, c.loai) || 'LT',
+      phong:phongClean, loai:loaiVal,
       tuan, weeks:weeksArr, maQL:ql, ghiChu:gc, chuY:cy,
-      trangThai:tt, cancelled, notOpenReg, regClosed, canTN, teachingType, dotMo,
+      trangThai:tt, cancelled, notOpenReg, regClosed, canTN, isReserve, teachingType, dotMo,
       sldk:isNaN(sldk) ? null : sldk, slmax:isNaN(slmax) ? null : slmax,
-      zone:zoneOf(cell(r, c.phong))
+      zone:zoneOf(phongClean)
     };
     const key = [lop, hp, thu, row.start, row.end, tuan, row.phong].join('|');
     if(seen.has(key)) continue;
@@ -292,7 +315,7 @@ function ingestRowsToDB(rows, hi, name, demo){
 }
 
 TKB.utils = {
-  DAY_S, DAY_F, EARLY_MAX, LATE_AFTER, EVENING_START, FULL_RATIO, PERIODS, ZONES, norm, esc, pad2, fmtMin, fmtNum, parseClock, parseRange, parsePeriodFallback, parseDay, parseWeeks, weeksOverlap, shortWeekTag, zoneOf, walkInfo, mulberry32, shuffle, combNK, makeFreshRegex, isFreshRow, isFreshRows, findCol, ingestRowsToDB
+  DAY_S, DAY_F, EARLY_MAX, LATE_AFTER, EVENING_START, FULL_RATIO, PERIODS, ZONES, norm, esc, pad2, fmtMin, fmtNum, parseClock, parseRange, parsePeriodFallback, parseDay, parseWeeks, weeksOverlap, shortWeekTag, zoneOf, walkInfo, mulberry32, shuffle, combNK, makeFreshRegex, isFreshRow, isFreshRows, isLabType, detectReserveRow, findCol, ingestRowsToDB
 };
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

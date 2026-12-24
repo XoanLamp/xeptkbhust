@@ -69,6 +69,12 @@ function zoneOf(room){
   if(/^(NTD|SVD|SAN|BEBOI|THE|GYM)/.test(u)) return 'TT';
   return 'OTHER';
 }
+function detectReserveRow(thu, start, phong, loai, gc, cy){
+  if(thu != null && start != null) return false;
+  const blob = norm((gc || '') + ' ' + (cy || '') + ' ' + (loai || '') + ' ' + (phong || ''));
+  return /bao\s*luu|da\s*qua\s*t[nh]|mien\s*t[nh]|\bbl\s*t[nh]\b/.test(blob);
+}
+
 function findCol(headers, pats, exactOnly){
   const h = headers.map(x => norm(x).replace(/[_\s]+/g, ' ').trim());
   for(const p of pats){ const i = h.indexOf(p); if(i !== -1) return i; }
@@ -147,14 +153,17 @@ function ingestRows(rows, hi, name){
     }
 
     const weeksArr = parseWeeks(tuan);
+    const phongClean = /^(null|-|—|none)$/i.test(cell(r, c.phong)) ? '' : cell(r, c.phong);
+    const loaiVal = cell(r, c.loai) || 'LT';
+    const isReserve = detectReserveRow(thu, tg ? tg.s : null, phongClean, loaiVal, gc, cy);
     const row = {
       maLop:lop, kem, hp, ten, thu,
       start:tg ? tg.s : null, end:tg ? tg.e : null, tg:cell(r, c.tg),
-      phong:cell(r, c.phong), loai:cell(r, c.loai) || 'LT',
+      phong:phongClean, loai:loaiVal,
       tuan, weeks:weeksArr, maQL:ql, ghiChu:gc, chuY:cy,
-      trangThai:tt, cancelled, notOpenReg, regClosed, canTN, teachingType, dotMo,
+      trangThai:tt, cancelled, notOpenReg, regClosed, canTN, isReserve, teachingType, dotMo,
       sldk:isNaN(sldk) ? null : sldk, slmax:isNaN(slmax) ? null : slmax,
-      zone:zoneOf(cell(r, c.phong))
+      zone:zoneOf(phongClean)
     };
     const key = [lop, hp, thu, row.start, row.end, tuan, row.phong].join('|');
     if(seen.has(key)) continue;
@@ -188,7 +197,13 @@ self.onmessage = function(ev){
       }
     }
     self.postMessage({id, progress:45, label:'Đang giải mã ' + fileName + '…'});
-    const wb = XLSX.read(new Uint8Array(buffer), {type:'array'});
+    let wb;
+    if(/\.csv$/i.test(fileName || '')){
+      const txt = new TextDecoder('utf-8').decode(new Uint8Array(buffer));
+      wb = XLSX.read(txt, {type:'string', raw:true});
+    } else {
+      wb = XLSX.read(new Uint8Array(buffer), {type:'array'});
+    }
     self.postMessage({id, progress:72, label:'Đang chuẩn hóa dữ liệu học phần HUST…'});
 
     for(const name of wb.SheetNames){

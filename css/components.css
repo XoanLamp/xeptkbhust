@@ -107,15 +107,17 @@
 .row-link:hover{background:var(--blue-tint)}
 .row-del{border:0;background:transparent;color:var(--text-3);width:27px;height:27px;border-radius:50%;font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .15s,color .15s}
 .row-del:hover{background:var(--red-tint);color:var(--red)}
+.tn-chip-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}
 .tn-chip{
   display:inline-flex;align-items:center;gap:4px;
   height:22px;padding:0 8px;border-radius:99px;border:0.5px solid var(--sep-strong);
   background:var(--surface-2);color:var(--text-2);
-  font-size:11.5px;font-weight:600;margin-top:4px;
+  font-size:11.5px;font-weight:600;
   transition:all .16s var(--ease-ios);
 }
 .tn-chip:hover{border-color:var(--blue);color:var(--blue)}
 .tn-chip.on{background:var(--purple-tint);border-color:var(--purple);color:var(--purple)}
+.tn-chip.res.on{background:var(--green-tint);border-color:var(--green);color:var(--green)}
 
 /* K-of-N Elective Group Stepper */
 .or-stepper-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:14px;background:var(--surface-2);border:0.5px solid var(--sep)}
