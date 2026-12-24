@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#e9edf3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TKB HUST">
+  <meta name="description" content="Ứng dụng xếp thời khóa biểu thông minh cho sinh viên Đại học Bách khoa Hà Nội: đếm chuẩn tổng phương án, tách lớp TN, nhóm tự chọn K/N, kéo thả đổi lớp và tối ưu lịch đã đăng ký.">
+  <meta property="og:title" content="TKB HUST — Xếp Thời Khóa Biểu Thông Minh">
+  <meta property="og:description" content="Xếp TKB chuẩn dữ liệu HUST mượt mà trên mọi thiết bị — tách lớp TN, đếm chuẩn tổng phương án, kéo thả đổi lớp, tối ưu lịch đã ĐK.">
+  <meta property="og:type" content="website">
+  <title>TKB HUST — Xếp Thời Khóa Biểu Thông Minh</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <script>if(/^https?:$/.test(location.protocol)){var ml=document.createElement('link');ml.rel='manifest';ml.href='./manifest.webmanifest';document.head.appendChild(ml);}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/calendar.css">
+  <link rel="stylesheet" href="./css/responsive.css">
+  <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body data-mobile-pane="courses" data-cal-view="day">
+
+<!-- ========================================================================
+     TOP FLOATING LIQUID GLASS BAR
+     ======================================================================== -->
+<header class="topbar">
+  <div class="topbar-left">
+    <button class="glass-capsule icon-only" id="sidebarToggleBtn" data-act="toggleSidebar" aria-label="Thu gọn hoặc mở rộng bảng chọn môn" title="Thu gọn / Mở rộng sidebar">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+    </button>
+    <div class="glass-capsule brand-pill">
+      <span class="app-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="4"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </span>
+      <span>TKB HUST</span>
+    </div>
+    <button class="glass-capsule file-pill" id="fileStatusBtn" data-act="pickFile" title="Nhấn để nạp file Excel TKB mới">
+      <span class="sdot"></span>
+      <span class="fname" id="fileNameLabel">Nạp file Excel TKB…</span>
+    </button>
+  </div>
+
+  <nav class="seg glass-seg" id="mainNavSeg" aria-label="Điều hướng chính">
+    <button class="on" data-act="tab" data-tab="planner">Xếp lịch</button>
+    <button data-act="tab" data-tab="saved">Đã lưu <span class="count-pill" id="savedBadge">0</span></button>
+    <button data-act="tab" data-tab="stats">Thống kê lớp mở</button>
+  </nav>
+
+  <div class="topbar-right">
+    <button class="glass-capsule" data-act="openSheet" data-sheet="sheet-rescue" title="Giờ G: khóa lớp đã đăng ký hoặc dán bảng từ SIS">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <span>Giờ G</span>
+      <span class="count-pill amber" id="rescueBadge">0</span>
+    </button>
+    <button class="glass-capsule icon-only" data-act="openSheet" data-sheet="sheet-settings" aria-label="Cài đặt và sao lưu" title="Cài đặt">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+    <button class="glass-capsule icon-only" id="themeBtn" data-act="toggleTheme" aria-label="Chuyển giao diện Sáng / Tối" title="Sáng / Tối">
+      <svg id="icoMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <svg id="icoSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+  </div>
+</header>
+
+<input type="file" id="fileInput" name="excelFile" accept=".xlsx,.xls,.csv" hidden>
+<input type="file" id="jsonFile" name="jsonFile" accept=".json" hidden>
+<div class="drawer-backdrop" id="drawerBackdrop" data-act="closeDrawer"></div>
+
+<!-- ========================================================================
+     MAIN WORKSPACE
+     ======================================================================== -->
+<main class="app-body">
+
+  <!-- ========================= TAB 1: XẾP LỊCH ========================= -->
+  <section class="view" id="view-planner">
+    <div class="split" id="mainSplit">
+
+      <!-- LEFT SIDEBAR -->
+      <aside class="sidebar glass-pane" aria-label="Bảng chọn học phần và bộ lọc">
+        <div class="sb-head">
+          <div class="seg full" id="sbTabs">
+            <button class="on" data-act="sbTab" data-sbtab="courses">Học phần <span class="count-pill" id="sbCourseBadge">0</span></button>
+            <button data-act="sbTab" data-sbtab="filters">Bộ lọc <span class="count-pill" id="sbFilterBadge">0</span></button>
+          </div>
+        </div>
+
+        <!-- SIDEBAR TAB A: HỌC PHẦN -->
+        <div class="sb-scroll" id="sb-courses">
+          <div>
+            <div class="ios-sec-head"><span>Chương trình đào tạo</span></div>
+            <div class="seg full" id="progSeg">
+              <button class="on" data-act="prog" data-prog="CT CHUẨN">Chuẩn</button>
+              <button data-act="prog" data-prog="ELITECH">ELITECH</button>
+              <button data-act="prog" data-prog="KSCSDT">KSCSDT</button>
+              <button data-act="prog" data-prog="SIE">SIE</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="ios-sec-head">
+              <span>Thêm học phần</span>
+              <button style="border:0;background:none;color:var(--blue);font-size:12.5px;font-weight:600;padding:0;text-transform:none;letter-spacing:0" data-act="copySelectedHPs">Chép DS môn</button>
+            </div>
+            <div class="search-wrap" id="searchWrap">
+              <svg class="s-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input class="field" id="qInput" name="courseSearch" type="text" placeholder="Tìm mã HP, tên môn, mã lớp… (Ctrl+K)" autocomplete="off" aria-label="Tìm kiếm học phần">
+              <button class="s-clr" id="qClr" data-act="clearSearch" aria-label="Xóa ô tìm kiếm">×</button>
+              <div class="ac-menu" id="acMenu" hidden role="listbox"></div>
+            </div>
+            <div class="recent-chips" id="recentRow" hidden></div>
+          </div>
+
+          <div class="ios-group padded">
+            <div class="credit-top">
+              <span>Tổng khối lượng</span>
+              <span class="tnum"><strong id="credVal">0</strong> / 24 TC · <span id="courseCntVal">0</span> môn</span>
+            </div>
+            <div class="credit-track"><i id="credFill"></i></div>
+            <div class="credit-foot">
+              <span id="credNote">Chưa chọn học phần</span>
+              <button style="border:0;background:none;color:var(--red);font-size:13px;font-weight:600;padding:0" id="clearCoursesBtn" data-act="clearCourses" hidden>Xóa hết</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="ios-sec-head" id="courseListHead">
+              <span>Danh sách đã chọn</span>
+              <button style="border:0;background:none;color:var(--purple);font-size:12.5px;font-weight:600;padding:0;text-transform:none;letter-spacing:0" data-act="openOrSheet">+ Nhóm tự chọn (K/N)</button>
+            </div>
+            <div class="ios-group" id="courseList"></div>
+          </div>
+        </div>
+
+        <!-- SIDEBAR TAB B: BỘ LỌC & QUY TẮC -->
+        <div class="sb-scroll" id="sb-filters" hidden>
+          <div>
+            <div class="ios-sec-head"><span>Chạm buổi muốn nghỉ (Sáng / Chiều / Tối)</span></div>
+            <div class="ios-group padded">
+              <div class="preset-strip">
+                <button class="p-chip" data-act="restPreset" data-p="weekend">Nghỉ T7 &amp; CN</button>
+                <button class="p-chip" data-act="restPreset" data-p="am">Nghỉ sáng</button>
+                <button class="p-chip" data-act="restPreset" data-p="pm">Nghỉ chiều</button>
+                <button class="p-chip" data-act="restPreset" data-p="ev">Nghỉ tối</button>
+                <button class="p-chip" data-act="restPreset" data-p="clear">Xóa hết</button>
+              </div>
+              <div class="rest-grid" id="restGrid"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="ios-sec-head"><span>Lịch bận cá nhân</span></div>
+            <div class="ios-group padded">
+              <div class="busy-row">
+                <select class="field sm" id="busyDay" name="busyDay" aria-label="Thứ bận">
+                  <option value="2">Thứ 2</option><option value="3">Thứ 3</option><option value="4">Thứ 4</option>
+                  <option value="5">Thứ 5</option><option value="6">Thứ 6</option><option value="7">Thứ 7</option><option value="8">CN</option>
+                </select>
+                <input class="field sm tnum" id="busyStart" name="busyStart" type="time" value="14:00" aria-label="Giờ bắt đầu bận">
+                <input class="field sm tnum" id="busyEnd" name="busyEnd" type="time" value="16:00" aria-label="Giờ kết thúc bận">
+              </div>
+              <div class="busy-row2">
+                <input class="field sm" id="busyLabel" name="busyLabel" type="text" placeholder="Ghi chú (VD: Đi làm thêm, CLB…)" aria-label="Ghi chú lịch bận">
+                <button class="btn btn-tinted btn-sm" data-act="addBusy">Thêm</button>
+              </div>
+              <div class="busy-items" id="busyList"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="ios-sec-head"><span>Quy tắc xếp lớp HUST</span></div>
+            <div class="ios-group">
+              <div class="ios-row">
+                <div class="ios-row-text"><strong>Chỉ lấy lớp đang mở Đăng ký</strong><span>Loại Kết thúc ĐK, Đang xếp TKB, Chưa mở ĐK</span></div>
+                <label class="switch"><input type="checkbox" id="opt-onlyOpenReg" name="opt-onlyOpenReg" data-opt="onlyOpenReg" checked><i></i></label>
+              </div>
+              <div class="ios-row">
+                <div class="ios-row-text"><strong>Học xen kẽ khác tuần</strong><span>Cho phép trùng giờ nếu tuần chẵn / lẻ lệch nhau</span></div>
+                <label class="switch"><input type="checkbox" id="opt-alt" name="opt-alt" data-opt="alt" checked><i></i></label>
+              </div>
+              <div class="ios-row">
+                <div class="ios-row-text"><strong>Bỏ lớp năm nhất (<span id="freshK">K71</span>)</strong><span>Quét cả K71S / K71C và cột Chú ý</span></div>
+                <label class="switch"><input type="checkbox" id="opt-skipFresh" name="opt-skipFresh" data-opt="skipFresh" checked><i></i></label>
+              </div>
+              <div class="ios-row">
+                <div class="ios-row-text"><strong>Chỉ đúng CTĐT đang chọn</strong><span>Bỏ qua nếu môn chỉ mở ở hệ khác</span></div>
+                <label class="switch"><input type="checkbox" id="opt-strictProg" name="opt-strictProg" data-opt="strictProg" checked><i></i></label>
+              </div>
+              <div class="ios-row">
+                <div class="ios-row-text"><strong>Ẩn lớp đã hủy</strong><span>Bắt chuẩn cả “Hủy lớp” và “Huỷ lớp”</span></div>
+                <label class="switch"><input type="checkbox" id="opt-skipCancelled" name="opt-skipCancelled" data-opt="skipCancelled" checked><i></i></label>
+              </div>
+              <div class="ios-row">
+                <div class="ios-row-text"><strong>Tránh Tiết 1 (06:45)</strong><span>Loại các ca bắt đầu trước 07:00</span></div>
+                <label class="switch"><input type="checkbox" id="opt-noEarly" name="opt-noEarly" data-opt="noEarly"><i></i></label>
+              </div>
+              <div class="ios-row">
+                <div class="ios-row-text"><strong>Tránh chiều muộn / tối</strong><span>Loại các ca kết thúc sau 17:00</span></div>
+                <label class="switch"><input type="checkbox" id="opt-noLate" name="opt-noLate" data-opt="noLate"><i></i></label>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="ios-sec-head"><span>Nghỉ tối thiểu giữa 2 ca</span></div>
+            <div class="ios-group padded">
+              <div class="seg full" id="gapSeg">
+                <button class="on" data-act="gap" data-gap="0">Không</button>
+                <button data-act="gap" data-gap="15">15 phút</button>
+                <button data-act="gap" data-gap="30">30 phút</button>
+              </div>
+              <label class="sub-check">
+                <input type="checkbox" id="opt-gapDiffZone" name="opt-gapDiffZone" data-opt="gapDiffZone" checked style="width:16px;height:16px;accent-color:var(--blue)">
+                <span>Chỉ áp dụng khi khác khu/tòa (tránh loại 2 ca cùng tòa)</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <div class="ios-sec-head">
+              <span>Ưu tiên xếp hạng lịch đẹp</span>
+              <button style="border:0;background:none;color:var(--blue);font-size:12.5px;font-weight:600;padding:0;text-transform:none;letter-spacing:0" id="toggleSlidersBtn" data-act="toggleSliders">Tinh chỉnh</button>
+            </div>
+            <div class="ios-group padded">
+              <div class="seg full" id="prefSeg">
+                <button class="on" data-act="pref" data-p="balanced">Cân bằng</button>
+                <button data-act="pref" data-p="fewdays">Ít ngày</button>
+                <button data-act="pref" data-p="sleepin">Ngủ nướng</button>
+                <button data-act="pref" data-p="compact">Gọn</button>
+              </div>
+              <div class="slider-list" id="sliderBox" hidden>
+                <div class="sl-row"><span>Ít ngày học</span><input type="range" id="w-days" name="w-days" min="0" max="100" step="5" data-w="days" aria-label="Ít ngày học"><output class="tnum"></output></div>
+                <div class="sl-row"><span>Tránh Tiết 1</span><input type="range" id="w-early" name="w-early" min="0" max="100" step="5" data-w="early" aria-label="Tránh Tiết 1"><output class="tnum"></output></div>
+                <div class="sl-row"><span>Tránh muộn</span><input type="range" id="w-late" name="w-late" min="0" max="100" step="5" data-w="late" aria-label="Tránh chiều muộn"><output class="tnum"></output></div>
+                <div class="sl-row"><span>Ít giờ trống</span><input type="range" id="w-gap" name="w-gap" min="0" max="100" step="5" data-w="gap" aria-label="Ít giờ trống"><output class="tnum"></output></div>
+                <div class="sl-row"><span>Ít chạy tòa</span><input type="range" id="w-walk" name="w-walk" min="0" max="100" step="5" data-w="walk" aria-label="Ít chạy tòa"><output class="tnum"></output></div>
+                <div class="sl-row"><span>Dễ đăng ký</span><input type="range" id="w-risk" name="w-risk" min="0" max="100" step="5" data-w="risk" aria-label="Dễ đăng ký"><output class="tnum"></output></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STICKY FOOTER CTA -->
+        <div class="sb-foot">
+          <div class="feas-bar" id="feasBar" data-s="idle">
+            <span style="display:flex;align-items:center;gap:8px;flex-shrink:0"><i class="feas-dot"></i><b id="feasTitle">Sẵn sàng</b></span>
+            <span class="tnum" id="feasDesc" style="color:var(--text-2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Nạp dữ liệu để bắt đầu</span>
+          </div>
+          <button class="btn btn-primary btn-block" id="solveBtn" data-act="solve">Xếp thời khóa biểu</button>
+          <div class="solve-sub-row" id="solveSubRow" hidden>
+            <button type="button" id="subSaveRegBtn" style="color:var(--green)" data-act="saveRegisteredPlan">Lưu bản gốc Đã ĐK</button>
+            <button type="button" id="subUnlockSolveBtn" style="color:var(--text-2)" data-act="unlockAndResolve">Mở khóa &amp; Xếp mới</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT MAIN CANVAS -->
+      <section class="canvas glass-pane" aria-label="Khung thời khóa biểu">
+
+        <!-- STATE A: ONBOARDING -->
+        <div class="onboard" id="state-empty">
+          <div class="drop-card" id="dropCard">
+            <div class="drop-ico">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <h2 id="emptyHeading">Bắt đầu xếp thời khóa biểu</h2>
+            <p id="emptyDesc">Kéo thả file Excel TKB HUST (như <code>TKB20262-FULL.xlsx</code>) vào đây — xử lý trong Web Worker không giật lag, tự lưu IndexedDB để F5 không mất file.</p>
+            <div class="drop-btns">
+              <button class="btn btn-primary" data-act="pickFile">Chọn file Excel</button>
+              <button class="btn btn-tinted" data-act="startDemo">Thử dữ liệu mẫu HUST</button>
+            </div>
+            <div class="load-prog" id="loadProgBox" hidden>
+              <div id="loadProgLabel" style="font-size:13px;color:var(--text-2);font-weight:500">Đang xử lý file…</div>
+              <div class="load-prog-bar"><i id="loadProgFill"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STATE B: SMART CONFLICT RECOVERY -->
+        <div class="diag-pane" id="state-diag" hidden>
+          <div class="diag-wrap">
+            <div class="diag-header-card">
+              <h3>
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                Không thể xếp lịch với điều kiện hiện tại
+              </h3>
+              <ul id="diagList"></ul>
+            </div>
+            <div id="diagGroupsContainer" style="display:flex;flex-direction:column;gap:18px"></div>
+          </div>
+        </div>
+
+        <!-- STATE C: ACTIVE TIMETABLE -->
+        <div id="state-results" style="display:flex;flex-direction:column;flex:1;min-height:0" hidden>
+          <div class="quick-banner" id="quickBanner" hidden>
+            <strong id="quickBannerText">Đang xem: Phương án A</strong>
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="btn btn-primary btn-xs" id="applyOptPreviewBtn" data-act="applyActiveOptPreview" hidden>Áp dụng &amp; Cập nhật khóa</button>
+              <button class="btn btn-quiet btn-xs" id="backPrevBtn" data-act="backToPrevSearch">← Quay lại kết quả</button>
+            </div>
+          </div>
+
+          <div class="lock-banner" id="lockBanner" hidden>
+            <span id="lockBannerText">Đã khóa lớp — Lưu làm bản gốc “Lịch đã ĐK”?</span>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button type="button" class="btn btn-primary btn-xs" data-act="saveRegisteredPlan">Lưu bản ĐK</button>
+              <button type="button" class="btn btn-tinted btn-xs" data-act="openOptimize">Tối ưu lịch đã khóa</button>
+              <button type="button" class="row-del" data-act="dismissLockBanner" aria-label="Ẩn gợi ý">×</button>
+            </div>
+          </div>
+
+          <div class="res-toolbar">
+            <div class="tb-group">
+              <div class="pager-capsule">
+                <button class="pg-btn" id="btnFirst" data-act="first" title="Trang đầu">Đầu</button>
+                <button class="pg-btn" id="btnPrev" data-act="prev" aria-label="Kết quả trước" title="Trước (←)">‹</button>
+                <button class="pg-ind tnum" id="pageBtn" data-act="jumpPrompt" title="Nhấn để nhập số trang">1 / 1</button>
+                <input class="pg-jump tnum" id="pageJumpInp" name="pageJump" type="number" min="1" hidden aria-label="Nhập số trang">
+                <button class="pg-btn" id="btnNext" data-act="next" aria-label="Kết quả sau" title="Sau (→)">›</button>
+              </div>
+
+              <select class="field sm" id="sortSelect" name="sortSelect" style="width:auto;max-width:210px" aria-label="Tiêu chí sắp xếp">
+                <option value="smart">Sắp xếp: Đề xuất tối ưu</option>
+                <option value="days">Ít ngày lên trường nhất</option>
+                <option value="morning_free">Nghỉ nhiều buổi sáng</option>
+                <option value="afternoon_free">Nghỉ nhiều buổi chiều</option>
+                <option value="total_free">Nghỉ nhiều buổi nhất</option>
+                <option value="morning_min">Ít giờ học buổi sáng</option>
+                <option value="afternoon_min">Ít giờ học buổi chiều</option>
+                <option value="gap">Gọn nhất (ít giờ trống)</option>
+                <option value="early">Ngủ nướng (ít Tiết 1)</option>
+                <option value="late">Về sớm (ít chiều muộn)</option>
+                <option value="walk">Ít di chuyển xa</option>
+                <option value="fresh">Ít lớp SV năm nhất</option>
+                <option value="random">Ngẫu nhiên</option>
+              </select>
+
+              <div class="week-nav">
+                <button class="pg-btn" id="weekPrevBtn" data-act="weekStep" data-dir="-1" aria-label="Tuần trước" title="Tuần trước">‹</button>
+                <select class="field sm" id="weekSelect" name="weekSelect" style="width:auto" aria-label="Lọc theo tuần">
+                  <option value="ALL">Tất cả tuần</option>
+                </select>
+                <button class="pg-btn" id="weekNextBtn" data-act="weekStep" data-dir="1" aria-label="Tuần sau" title="Tuần sau">›</button>
+              </div>
+            </div>
+
+            <div class="tb-group">
+              <button class="btn btn-tinted btn-sm" data-act="openInfo">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="13" y2="17"/></svg>
+                Thông tin lớp
+              </button>
+
+              <div class="pop-anchor">
+                <button class="btn btn-quiet btn-sm" data-act="togglePop" data-pop="pop-display">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
+                  Hiển thị
+                </button>
+                <div class="popover" id="pop-display">
+                  <h4><span>Kích cỡ bảng kết quả</span><span class="tnum" id="zoomVal" style="color:var(--blue)">95%</span></h4>
+                  <input type="range" id="zoomSlider" name="zoomSlider" min="70" max="140" step="5" value="95" aria-label="Kích cỡ bảng kết quả" style="margin-bottom:13px">
+
+                  <h4><span>Thông tin trên ô lịch</span></h4>
+                  <div class="pop-item"><span>Thời gian học</span><label class="switch"><input type="checkbox" id="disp-time" name="disp-time" data-disp="time" checked><i></i></label></div>
+                  <div class="pop-item"><span>Phòng học</span><label class="switch"><input type="checkbox" id="disp-room" name="disp-room" data-disp="room" checked><i></i></label></div>
+                  <div class="pop-item"><span>Mã lớp</span><label class="switch"><input type="checkbox" id="disp-code" name="disp-code" data-disp="code" checked><i></i></label></div>
+                  <div class="pop-item"><span>Mã học phần</span><label class="switch"><input type="checkbox" id="disp-hp" name="disp-hp" data-disp="hp" checked><i></i></label></div>
+                  <div class="pop-item"><span>Loại lớp (LT/BT/TN)</span><label class="switch"><input type="checkbox" id="disp-type" name="disp-type" data-disp="type" checked><i></i></label></div>
+                  <div class="pop-item"><span>Tuần học</span><label class="switch"><input type="checkbox" id="disp-weeks" name="disp-weeks" data-disp="weeks"><i></i></label></div>
+                  <div class="pop-item"><span>Ghi chú lớp</span><label class="switch"><input type="checkbox" id="disp-note" name="disp-note" data-disp="note"><i></i></label></div>
+                  <div class="pop-item"><span>Tag cảnh báo (K71 / Chưa ĐK)</span><label class="switch"><input type="checkbox" id="disp-warnTags" name="disp-warnTags" data-disp="warnTags" checked><i></i></label></div>
+
+                  <div style="margin-top:11px;padding-top:11px;border-top:0.5px solid var(--sep)">
+                    <div style="font-size:13px;font-weight:600;color:var(--text-2);margin-bottom:6px">Màu sắc ô lịch</div>
+                    <div class="seg full" id="colorModeSeg">
+                      <button class="on" data-act="colorMode" data-cm="course">Theo môn</button>
+                      <button data-act="colorMode" data-cm="type">Theo loại lớp</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button class="btn btn-tinted btn-sm" id="toolbarOptBtn" data-act="openOptimize" title="Tìm phương án đổi 1–2 lớp để lịch đẹp hơn">Tối ưu</button>
+              <button class="btn btn-quiet btn-sm" data-act="savePlan">Lưu</button>
+
+              <div class="pop-anchor">
+                <button class="btn btn-quiet btn-sm" data-act="togglePop" data-pop="pop-export">Xuất ▾</button>
+                <div class="popover" id="pop-export" style="width:255px;padding:8px">
+                  <button class="pop-btn" data-act="copyPrimary">Chép mã cần nhập SIS</button>
+                  <button class="pop-btn" data-act="copyAll">Chép toàn bộ mã lớp</button>
+                  <button class="pop-btn" data-act="exportPng">Tải ảnh TKB (PNG 2x)</button>
+                  <button class="pop-btn" data-act="exportIcs">Xuất Apple / Google Calendar (.ics)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="metrics-strip">
+            <div class="m-pills" id="metricPills"></div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <button style="border:0;background:none;color:var(--blue);font-size:13px;font-weight:600;padding:0" id="whatIfBtn" data-act="openSheet" data-sheet="sheet-whatif" hidden>Mở rộng phương án ›</button>
+              <button type="button" class="exact-count-btn tnum" id="totalFoundNote" data-act="openSheet" data-sheet="sheet-settings" title="Nhấn để chỉnh số phương án nạp tối đa"></button>
+            </div>
+          </div>
+
+          <div class="notime-strip" id="noTimeStrip" hidden></div>
+          <div class="alert-ribbon" id="alertRibbon" hidden></div>
+
+          <!-- Mobile Day Switcher Strip (phones <= 768px) -->
+          <div class="mobile-day-strip" id="mobileDayStrip">
+            <div class="mobile-day-pills" id="mobileDayPills"></div>
+            <button type="button" class="mday-mode-btn" id="calViewModeBtn" data-act="toggleCalViewMode">Cả tuần</button>
+          </div>
+          <div class="mobile-day-list" id="mobileDayList"></div>
+
+          <!-- Desktop / Tablet / Mobile-Week Calendar Grid -->
+          <div class="cal-viewport" id="calViewport">
+            <div class="cal-inner">
+              <div class="cal-header" id="calHeader"></div>
+              <div class="cal-body" id="calBody"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ========================= TAB 2: ĐÃ LƯU ========================= -->
+  <section class="view" id="view-saved" hidden>
+    <div class="pane-scroll glass-pane">
+      <div class="pane-head">
+        <div>
+          <h2>Phương án đã lưu &amp; So sánh lịch</h2>
+          <p>Lưu tối đa nhiều phương án dự phòng (và bản gốc <strong>Lịch đã ĐK</strong>) trước giờ G, đổi tên trực tiếp và đối chiếu trực quan 2 lưới lịch mini cạnh nhau.</p>
+        </div>
+        <button class="btn btn-tinted btn-sm" data-act="tab" data-tab="planner">← Về lưới xếp lịch</button>
+      </div>
+      <div class="saved-grid" id="savedGrid"></div>
+      <div id="compareBox" hidden>
+        <div class="ios-sec-head" style="margin-bottom:8px">
+          <span>Bảng so sánh chỉ số</span>
+          <div style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0">
+            <select class="field sm" id="cmpLeftSel" name="cmpLeftSel" style="width:auto;min-width:130px" aria-label="Phương án so sánh trái"></select>
+            <span style="color:var(--text-3);font-weight:700">vs</span>
+            <select class="field sm" id="cmpRightSel" name="cmpRightSel" style="width:auto;min-width:130px" aria-label="Phương án so sánh phải"></select>
+          </div>
+        </div>
+        <div class="ios-group table-wrap" id="compareTableWrap"></div>
+        <div class="mini-cal-grid" id="miniCalCompare"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= TAB 3: THỐNG KÊ LỚP MỞ ========================= -->
+  <section class="view" id="view-stats" hidden>
+    <div class="pane-scroll glass-pane">
+      <div class="stats-banner">
+        <div>
+          <h2 style="font-size:19px;font-weight:700;letter-spacing:-.02em">Thống kê lớp mở các học phần HUST</h2>
+          <p style="font-size:14px;color:var(--text-2);margin-top:3px">Phân tích trực tiếp từ file Excel bạn đã nạp, hoặc tra cứu lịch sử mở lớp nhiều học kỳ trên cổng cộng đồng HUST.</p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="https://hungitb.github.io/tkb-hust/thong-ke/" target="_blank" rel="noopener noreferrer">
+          Mở thống kê các kỳ (hungitb) ↗
+        </a>
+      </div>
+
+      <div id="statsEmpty" style="text-align:center;padding:48px 20px;color:var(--text-2);background:var(--surface);border-radius:20px;border:1px dashed var(--sep-strong);font-size:15px">
+        Chưa có file Excel nào được nạp.<br>
+        <div style="margin-top:14px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" data-act="pickFile">Nạp file Excel</button>
+          <button class="btn btn-tinted btn-sm" data-act="startDemo">Dùng dữ liệu mẫu</button>
+        </div>
+      </div>
+
+      <div id="statsContent" hidden>
+        <div class="stats-summary" id="statsCards"></div>
+        <div class="ios-sec-head"><span>Phân bổ số buổi học theo thứ trong tuần</span></div>
+        <div class="day-bars" id="statsDayBars"></div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <input class="field sm" id="statsSearch" name="statsSearch" type="text" placeholder="Lọc theo mã HP hoặc tên môn…" style="max-width:320px" aria-label="Tìm học phần thống kê">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <div class="seg" id="statsProgSeg">
+              <button class="on" data-act="statsProg" data-sp="ALL">Tất cả</button>
+              <button data-act="statsProg" data-sp="CT CHUẨN">Chuẩn</button>
+              <button data-act="statsProg" data-sp="ELITECH">ELITECH</button>
+              <button data-act="statsProg" data-sp="KSCSDT">KSCSDT</button>
+              <button data-act="statsProg" data-sp="SIE">SIE</button>
+            </div>
+            <select class="field sm" id="statsSort" name="statsSort" style="width:auto" aria-label="Sắp xếp bảng thống kê">
+              <option value="classes">Nhiều lớp mở nhất</option>
+              <option value="full">Tỷ lệ đầy cao nhất</option>
+              <option value="code">Theo mã học phần A–Z</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ios-group table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Mã HP</th><th>Tên học phần</th><th>TC</th><th>CTĐT</th><th>Số lớp mở</th><th>Sáng / Chiều</th><th>Năm nhất</th><th>Thao tác</th></tr>
+            </thead>
+            <tbody id="statsTableBody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:0 4px">
+          <span id="statsCountNote" class="tnum" style="font-size:13px;color:var(--text-2)"></span>
+          <button class="btn btn-tinted btn-sm" id="statsMoreBtn" data-act="statsLoadMore" hidden>Xem thêm (+100 môn)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ========================================================================
+     MOBILE FLOATING GLASS BOTTOM TAB BAR (<= 768px)
+     ======================================================================== -->
+<nav class="mobile-tabbar" id="mobileTabBar" aria-label="Điều hướng di động">
+  <button type="button" class="mtab on" data-act="mobileTab" data-mtab="courses">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <span>Học phần</span>
+    <span class="mbadge tnum" id="mBadgeCourses" data-n="0">0</span>
+  </button>
+  <button type="button" class="mtab" data-act="mobileTab" data-mtab="calendar">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <span>Lịch học</span>
+  </button>
+  <button type="button" class="mtab" data-act="mobileTab" data-mtab="filters">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+    <span>Bộ lọc</span>
+    <span class="mbadge tnum" id="mBadgeFilters" data-n="0">0</span>
+  </button>
+  <button type="button" class="mtab" data-act="mobileTab" data-mtab="saved">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    <span>Đã lưu</span>
+    <span class="mbadge tnum" id="mBadgeSaved" data-n="0">0</span>
+  </button>
+  <button type="button" class="mtab" data-act="mobileTab" data-mtab="stats">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    <span>Thống kê</span>
+  </button>
+</nav>
+
+<!-- ========================================================================
+     MODALS / SHEETS
+     ======================================================================== -->
+
+<!-- SHEET 1: THÔNG TIN VỀ THỜI KHÓA BIỂU -->
+<div class="sheet" id="sheet-info" hidden role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <h3 id="infoTitle">Thông tin về thời khóa biểu</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body" style="padding:0">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:44px">ĐK</th>
+              <th>Mã lớp</th>
+              <th>Mã học phần</th>
+              <th>Tên học phần</th>
+              <th>Loại lớp</th>
+              <th>Lịch học</th>
+              <th>Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody id="infoTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <span id="sisProgLabel" style="font-size:13.5px;color:var(--text-2);font-weight:500">0 / 0 lớp đã đăng ký trên SIS</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-quiet btn-sm" data-act="copyPrimary">Chép mã cần nhập SIS</button>
+        <button class="btn btn-tinted btn-sm" data-act="copyAll">Chép tất cả mã</button>
+        <button class="btn btn-primary btn-sm" data-act="closeSheet">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 2: CHI TIẾT LỚP + ĐỔI NÓNG -->
+<div class="sheet" id="sheet-inspect" hidden role="dialog" aria-modal="true" aria-labelledby="inspTitle">
+  <div class="sheet-box md">
+    <div class="sheet-head">
+      <h3 id="inspTitle">Chi tiết lớp học</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body" id="inspBody"></div>
+    <div class="sheet-foot" id="inspFoot"></div>
+  </div>
+</div>
+
+<!-- SHEET 3: CHỌN LỚP ĐA TẦNG (LT->BT + TN + DEEP HUST FILTERS) -->
+<div class="sheet" id="sheet-config" hidden role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <h3 id="cfgTitle">Chọn lớp học phần</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+        <input class="field sm" id="cfgSearch" name="cfgSearch" type="text" placeholder="Lọc mã lớp, phòng, ghi chú (VD: K70)…" style="flex:1;min-width:190px" aria-label="Lọc lớp học phần">
+        <input class="field sm" id="cfgExclude" name="cfgExclude" type="text" placeholder="Loại trừ từ khóa (VD: học lại)…" style="width:200px" aria-label="Loại trừ từ khóa ghi chú">
+        <div class="seg" id="cfgPresetSeg">
+          <button class="on" data-act="cfgPreset" data-p="ALL">Tất cả</button>
+          <button data-act="cfgPreset" data-p="AM">Sáng</button>
+          <button data-act="cfgPreset" data-p="PM">Chiều</button>
+          <button data-act="cfgPreset" data-p="NOEARLY">Tránh T1</button>
+          <button data-act="cfgPreset" data-p="NOLATE">Về sớm</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+        <div class="filter-chips" id="cfgDayChips">
+          <span style="font-size:12px;color:var(--text-3);font-weight:600">Thứ:</span>
+          <button type="button" class="f-chip" data-act="cfgDay" data-d="2">T2</button>
+          <button type="button" class="f-chip" data-act="cfgDay" data-d="3">T3</button>
+          <button type="button" class="f-chip" data-act="cfgDay" data-d="4">T4</button>
+          <button type="button" class="f-chip" data-act="cfgDay" data-d="5">T5</button>
+          <button type="button" class="f-chip" data-act="cfgDay" data-d="6">T6</button>
+          <button type="button" class="f-chip" data-act="cfgDay" data-d="7">T7</button>
+          <button type="button" class="f-chip" data-act="cfgDay" data-d="8">CN</button>
+        </div>
+        <select class="field sm" id="cfgZoneSel" name="cfgZoneSel" style="width:auto" aria-label="Lọc theo khu vực">
+          <option value="ALL">Khu: Tất cả</option>
+          <option value="D">Khu D</option><option value="C">Khu C</option><option value="B">Khu B / TTB</option>
+          <option value="TC">Tạ Quang Bửu / Nhà T</option><option value="TT">Thể thao</option><option value="ONLINE">Online</option>
+        </select>
+        <select class="field sm" id="cfgTeachSel" name="cfgTeachSel" style="width:auto" aria-label="Lọc theo hình thức">
+          <option value="ALL">Hình thức: Tất cả</option>
+          <option value="OFFLINE">Offline</option><option value="Blend">Blend</option><option value="OMO">OMO</option><option value="Hybrid">Hybrid</option>
+        </select>
+        <select class="field sm" id="cfgDotSel" name="cfgDotSel" style="width:auto" aria-label="Lọc theo đợt mở">
+          <option value="ALL">Đợt mở: Tất cả</option>
+          <option value="AB">Đợt AB</option><option value="A">Đợt A</option><option value="B">Đợt B</option>
+        </select>
+      </div>
+      <div id="cfgSumLine" style="font-size:13.5px;color:var(--text-2);margin-bottom:12px"></div>
+      <div id="cfgList"></div>
+    </div>
+    <div class="sheet-foot">
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <button class="btn btn-quiet btn-xs" data-act="cfgVis" data-v="1">Chọn đang hiển thị</button>
+        <button class="btn btn-quiet btn-xs" data-act="cfgVis" data-v="0">Bỏ đang hiển thị</button>
+        <button class="btn btn-quiet btn-xs" data-act="cfgReset">Khôi phục tất cả</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-quiet btn-sm" data-act="closeSheet">Hủy</button>
+        <button class="btn btn-primary btn-sm" data-act="cfgSave">Lưu lựa chọn</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 4: GIỜ G (SMART PASTE SIS) -->
+<div class="sheet" id="sheet-rescue" hidden role="dialog" aria-modal="true" aria-labelledby="rescueTitle">
+  <div class="sheet-box md">
+    <div class="sheet-head">
+      <h3 id="rescueTitle">Giờ G đăng ký SIS — Khóa lớp &amp; Smart Paste</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body">
+      <p style="font-size:14px;color:var(--text-2);margin-bottom:12px">
+        Nhập mã lớp hoặc <strong>dán trực tiếp nguyên bảng copy từ ctt-sis.hust.edu.vn</strong> — hệ thống tự trích xuất các mã lớp 6 chữ số hợp lệ có trong file Excel (hỗ trợ cả mã LT mẹ, BT và TN).
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input class="field mono" id="rescueInput" name="rescueInput" type="text" placeholder="Dán văn bản SIS hoặc nhập: 171101, 173210…" style="flex:1;min-width:200px" aria-label="Nhập hoặc dán mã lớp SIS">
+        <button class="btn btn-primary btn-sm" style="height:40px" data-act="lockInput">Khóa &amp; xếp lại</button>
+        <button class="btn btn-tinted btn-sm" style="height:40px" data-act="quickView">Xem nhanh lịch</button>
+      </div>
+
+      <div style="margin-top:20px">
+        <div class="ios-sec-head"><span>Các lớp đang khóa cố định</span><button style="border:0;background:none;color:var(--blue);font-size:13px;font-weight:600;padding:0;text-transform:none;letter-spacing:0" id="clearLocksBtn" data-act="clearLocks" hidden>Mở khóa tất cả</button></div>
+        <div class="tag-list" id="lockedTray"></div>
+      </div>
+
+      <div style="margin-top:20px">
+        <div class="ios-sec-head"><span>Các lớp đã báo hết chỗ (cháy slot)</span><button style="border:0;background:none;color:var(--blue);font-size:13px;font-weight:600;padding:0;text-transform:none;letter-spacing:0" id="clearBurnsBtn" data-act="clearBurns" hidden>Khôi phục tất cả</button></div>
+        <div class="tag-list" id="burnedTray"></div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-amber btn-xs" data-act="lockAllCurrent">Khóa toàn bộ lịch đang xem</button>
+      <button class="btn btn-primary btn-sm" data-act="closeSheet">Xong</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 5: TẠO / SỬA NHÓM TỰ CHỌN K TRONG N MÔN -->
+<div class="sheet" id="sheet-orgroup" hidden role="dialog" aria-modal="true" aria-labelledby="orTitle">
+  <div class="sheet-box sm">
+    <div class="sheet-head">
+      <h3 id="orTitle">Nhóm môn tự chọn (Chọn K trong N môn)</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body">
+      <p style="font-size:14px;color:var(--text-2);margin-bottom:14px">
+        Gom danh sách các môn thay thế / tự chọn và chọn số môn cần đăng ký <strong>K</strong> (1, 2, 3…) để bộ giải tự tìm tổ hợp K môn ghép đẹp nhất, không trùng giờ.
+      </p>
+      <div style="margin-bottom:12px">
+        <label for="orNameInp" style="display:block;font-size:13px;font-weight:600;margin-bottom:5px">Tên nhóm</label>
+        <input class="field sm" id="orNameInp" name="orName" type="text" placeholder="VD: Tự chọn chuyên ngành / Thể chất">
+      </div>
+      <div style="margin-bottom:12px">
+        <label for="orCodesInp" style="display:block;font-size:13px;font-weight:600;margin-bottom:5px">Nhập các mã học phần trong tổ hợp</label>
+        <input class="field mono sm" id="orCodesInp" name="orCodes" type="text" placeholder="VD: PE1024, PE1034, PE1044">
+      </div>
+      <div class="or-stepper-row">
+        <div>
+          <label for="orPickInp" style="display:block;font-size:13.5px;font-weight:600">Số môn cần đăng ký (K)</label>
+          <div style="font-size:12px;color:var(--text-3)">Chọn 1, 2 hoặc nhiều môn khác nhau</div>
+        </div>
+        <div class="or-stepper">
+          <button type="button" id="orPickDec" data-act="orPickStep" data-dir="-1" aria-label="Giảm số môn">−</button>
+          <input id="orPickInp" name="orPick" type="number" min="1" max="20" value="1" class="tnum" aria-label="Số môn cần chọn">
+          <button type="button" id="orPickInc" data-act="orPickStep" data-dir="1" aria-label="Tăng số môn">+</button>
+        </div>
+      </div>
+      <div id="orCombNote" class="or-comb-note">Nhập ít nhất 2 mã học phần có trong file hiện tại.</div>
+      <div id="orQuickPick" style="margin-top:12px"></div>
+    </div>
+    <div class="sheet-foot">
+      <span style="font-size:12.5px;color:var(--text-3)">1 ≤ K ≤ N · Không trùng môn</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-quiet btn-sm" data-act="closeSheet">Hủy</button>
+        <button class="btn btn-primary btn-sm" id="orSaveBtn" data-act="saveOrGroup">Tạo nhóm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 6: MỞ RỘNG PHƯƠNG ÁN -->
+<div class="sheet" id="sheet-whatif" hidden role="dialog" aria-modal="true" aria-labelledby="wiTitle">
+  <div class="sheet-box sm">
+    <div class="sheet-head">
+      <h3 id="wiTitle">Mở rộng lựa chọn lịch học</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body">
+      <p style="font-size:14px;color:var(--text-2);margin-bottom:14px">Nếu nới nhẹ một ràng buộc bên dưới, bạn sẽ mở khóa thêm các phương án:</p>
+      <div class="ios-group" id="whatIfList"></div>
+    </div>
+    <div class="sheet-foot"><span></span><button class="btn btn-quiet btn-sm" data-act="closeSheet">Đóng</button></div>
+  </div>
+</div>
+
+<!-- SHEET 6B: TỐI ƯU LỊCH ĐÃ KHÓA (WORKER-POWERED) -->
+<div class="sheet" id="sheet-optimize" hidden role="dialog" aria-modal="true" aria-labelledby="optTitle">
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <h3 id="optTitle">Tối ưu lịch đã khóa (Đổi 1–2 lớp trên SIS)</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body" style="display:flex;flex-direction:column;gap:14px">
+      <div id="optBaseSummary" class="ios-group padded"></div>
+
+      <div class="opt-controls-grid">
+        <div>
+          <div style="font-size:12px;font-weight:600;color:var(--text-3);text-transform:uppercase;margin-bottom:6px">Số lớp tối đa cho phép đổi</div>
+          <div class="seg full" id="optDiffSeg">
+            <button class="on" data-act="optMaxSwaps" data-v="1">Đổi 1 lớp</button>
+            <button data-act="optMaxSwaps" data-v="2">Đổi tối đa 2 lớp</button>
+            <button data-act="optMaxSwaps" data-v="99">Đổi tự do</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:600;color:var(--text-3);text-transform:uppercase;margin-bottom:6px">Mục tiêu tối ưu</div>
+          <div class="seg full" id="optGoalSeg">
+            <button class="on" data-act="optGoal" data-g="current">Trọng số hiện tại</button>
+            <button data-act="optGoal" data-g="fewdays">Ít ngày</button>
+            <button data-act="optGoal" data-g="sleepin">Ngủ nướng</button>
+            <button data-act="optGoal" data-g="compact">Gọn nhất</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:12px;font-weight:600;color:var(--text-3);text-transform:uppercase;margin-bottom:6px">Giữ cố định cứng (tick môn KHÔNG muốn đổi)</div>
+        <div class="opt-freeze-wrap" id="optFreezeList"></div>
+      </div>
+
+      <div>
+        <div class="ios-sec-head" style="padding-left:0"><span id="optResHead">Đề xuất tối ưu tìm thấy</span></div>
+        <div id="optResultList" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <span id="optCountNote" style="font-size:13px;color:var(--text-2)">Chọn mức thay đổi để tìm phương án tốt hơn bản gốc.</span>
+      <button class="btn btn-primary btn-sm" data-act="closeSheet">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 7: CÀI ĐẶT & SAO LƯU -->
+<div class="sheet" id="sheet-settings" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="sheet-box sm">
+    <div class="sheet-head">
+      <h3 id="setTitle">Cài đặt &amp; Sao lưu</h3>
+      <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
+    </div>
+    <div class="sheet-body">
+      <div style="margin-bottom:16px">
+        <label for="setMax" style="display:block;font-size:14px;font-weight:600;margin-bottom:4px">Số phương án nạp tối đa để duyệt</label>
+        <p style="font-size:12.5px;color:var(--text-3);margin-bottom:8px">Tổng số phương án thật luôn được Web Worker đếm chuẩn riêng biệt; mục này chỉ chỉnh số phương án nạp sẵn vào bộ nhớ để lật trang siêu mượt trên cả điện thoại.</p>
+        <select class="field" id="setMax" name="setMax">
+          <option value="500">500 phương án (siêu nhanh cho điện thoại)</option>
+          <option value="1000">1.000 phương án (cân bằng — khuyến nghị)</option>
+          <option value="3000">3.000 phương án (nhiều lựa chọn)</option>
+          <option value="10000">10.000 phương án (chuyên sâu)</option>
+          <option value="25000">Không giới hạn (tối đa 25.000 để tránh tràn RAM)</option>
+        </select>
+      </div>
+
+      <div style="margin-bottom:16px;padding-top:14px;border-top:0.5px solid var(--sep)">
+        <div style="font-size:14px;font-weight:600;margin-bottom:4px">Ngày bắt đầu tuần học (xuất file .ics chuẩn ngày)</div>
+        <p style="font-size:13px;color:var(--text-3);margin-bottom:9px">Tùy chọn: nhập một tuần mốc (VD Tuần 25) và ngày Thứ 2 của tuần đó.</p>
+        <div style="display:flex;gap:8px">
+          <input class="field sm" id="setWk" name="setWk" type="number" min="1" max="60" placeholder="Tuần (VD 25)" style="width:130px" aria-label="Tuần mốc">
+          <input class="field sm" id="setDate" name="setDate" type="date" style="flex:1" aria-label="Ngày Thứ 2 tuần mốc">
+        </div>
+      </div>
+
+      <div style="padding-top:14px;border-top:0.5px solid var(--sep)">
+        <div style="font-size:14px;font-weight:600;margin-bottom:8px">Dữ liệu &amp; Sao lưu JSON</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-quiet btn-sm" data-act="exportJson">Xuất cấu hình JSON</button>
+          <button class="btn btn-quiet btn-sm" data-act="importJson">Nhập cấu hình JSON</button>
+          <button class="btn btn-danger btn-sm" data-act="resetAll">Đặt lại &amp; xóa cache</button>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-foot"><span></span><button class="btn btn-primary btn-sm" data-act="closeSheet">Xong</button></div>
+  </div>
+</div>
+
+<!-- HOVER GLASS TOOLTIP & DYNAMIC ISLAND TOASTS -->
+<div class="glass-tooltip" id="hoverTooltip" role="tooltip"></div>
+<div class="toast-dock" id="toastDock" aria-live="polite"></div>
+
+<script defer src="./js/utils.js"></script>
+<script defer src="./js/state.js"></script>
+<script defer src="./js/storage.js"></script>
+<script defer src="./js/solver-core.js"></script>
+<script defer src="./js/worker-bridge.js"></script>
+<script defer src="./js/motion.js"></script>
+<script defer src="./js/calendar.js"></script>
+<script defer src="./js/drag-swap.js"></script>
+<script defer src="./js/modals.js"></script>
+<script defer src="./js/optimize.js"></script>
+<script defer src="./js/views.js"></script>
+<script defer src="./js/export.js"></script>
+<script defer src="./js/demo-data.js"></script>
+<script defer src="./js/app.js"></script>
+</body>
+</html>

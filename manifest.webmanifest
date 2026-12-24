@@ -1,0 +1,26 @@
+{
+  "name": "TKB HUST — Xếp Thời Khóa Biểu Thông Minh",
+  "short_name": "TKB HUST",
+  "description": "Ứng dụng xếp thời khóa biểu thông minh cho sinh viên Đại học Bách khoa Hà Nội: tách lớp TN, đếm chuẩn tổng phương án, kéo thả đổi lớp và tối ưu lịch đã đăng ký.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e9edf3",
+  "theme_color": "#007aff",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
