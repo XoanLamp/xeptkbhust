@@ -178,8 +178,16 @@ function exportIcs(){
     count++;
   };
   e.sessions.forEach((s, k) => {
-    if(exact && s.weeks.size) Array.from(s.weeks).sort((a, b) => a - b).forEach(w => { const d = weekDate(s.thu, w); if(d) pushEv(s, d, k + '-' + w, null); });
-    else {
+    if(exact && s.subSlots && s.subSlots.length > 1){
+      s.subSlots.forEach((ss, si) => {
+        (ss.weeks || []).slice().sort((a, b) => a - b).forEach(w => {
+          const d = weekDate(s.thu, w);
+          if(d) pushEv(Object.assign({}, s, {phong:ss.phong || s.phong, tuan:ss.tuan || s.tuan}), d, k + '-' + si + '-' + w, null);
+        });
+      });
+    } else if(exact && s.weeks.size) {
+      Array.from(s.weeks).sort((a, b) => a - b).forEach(w => { const d = weekDate(s.thu, w); if(d) pushEv(s, d, k + '-' + w, null); });
+    } else {
       const now = new Date(), diff = (8 - now.getDay()) % 7 || 7;
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff + (s.thu - 2));
       pushEv(s, d, String(k), 'RRULE:FREQ=WEEKLY;COUNT=' + (s.weeks.size || 15));

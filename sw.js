@@ -1,7 +1,7 @@
 /* ==========================================================================
    TKB HUST Service Worker — Fast Offline Support & Safe Vercel Updates
    ========================================================================== */
-const CACHE_NAME = 'tkb-hust-web-v2.3';
+const CACHE_NAME = 'tkb-hust-web-v2.4';
 const CORE_ASSETS = [
   './',
   './index.html',

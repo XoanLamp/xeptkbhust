@@ -10,9 +10,31 @@ const {
   DAY_S, DAY_F, ZONES, EARLY_MAX, LATE_AFTER, FULL_RATIO,
   norm, esc, fmtMin, fmtNum, combNK
 } = TKB.utils;
-const { hierarchyCore, flatMain } = TKB.solverCore;
+const { hierarchyCore, flatMain, formatRoomSummary } = TKB.solverCore;
 const { toast, openSheet, closeSheet, updateSegThumb } = TKB.motion;
 const { computeCompatibleSwaps, swapScheduleOption } = TKB.dragSwap;
+
+/* Group rows of the same (thu, start, end) into 1 crisp schedule line (fixes rotating lab rooms!) */
+function compactSchedLines(rows){
+  const map = new Map(), list = [];
+  rows.forEach(r => {
+    if(r.start == null) return;
+    const k = [r.thu, r.start, r.end].join('|');
+    const wk = r.weeks instanceof Set ? Array.from(r.weeks) : (Array.isArray(r.weeks) ? r.weeks : []);
+    let g = map.get(k);
+    if(!g){
+      g = {thu:r.thu, start:r.start, end:r.end, rooms:[], weeks:new Set()};
+      map.set(k, g); list.push(g);
+    }
+    if(r.phong && !g.rooms.includes(r.phong)) g.rooms.push(r.phong);
+    wk.forEach(w => g.weeks.add(w));
+  });
+  return list.map(g => {
+    const rm = formatRoomSummary(g.rooms) || 'TBA';
+    const wNote = g.rooms.length > 1 && g.weeks.size ? (' · ' + g.weeks.size + ' tuần') : '';
+    return DAY_S[g.thu] + ' ' + fmtMin(g.start) + '–' + fmtMin(g.end) + ' · ' + esc(rm) + wNote;
+  });
+}
 
 /* --- MODAL 1: THÔNG TIN VỀ THỜI KHÓA BIỂU + SIS CHECKLIST --- */
 function getScheduleRows(){
@@ -24,7 +46,7 @@ function getScheduleRows(){
     Object.keys(by).forEach(code => {
       if(seen.has(code)) return; seen.add(code);
       const r0 = by[code][0];
-      const schedLines = by[code].filter(r => r.start != null).map(r => DAY_S[r.thu] + ' ' + fmtMin(r.start) + '–' + fmtMin(r.end) + ' · ' + (r.phong || 'TBA'));
+      const schedLines = compactSchedLines(by[code]);
       const extraBadges = [r0.teachingType, r0.dotMo ? 'Đợt ' + r0.dotMo : ''].filter(Boolean).join(' · ');
       rows.push({
         code, primary:(code === o.maLop), hp:r0.hp, ten:r0.ten, loai:r0.loai,
@@ -86,11 +108,26 @@ function openInspector(s){
   }
 
   const metaBadges = [
+    opt && opt.linkedParent ? '<span class="count-pill blue">Theo cụm LT ' + esc(opt.linkedParent) + '</span>' : '',
     s.teachingType ? '<span class="count-pill purple">' + esc(s.teachingType) + '</span>' : '',
     s.dotMo ? '<span class="count-pill">Đợt ' + esc(s.dotMo) + '</span>' : '',
     s.trangThai ? '<span class="count-pill ' + (s.notOpenReg ? 'amber' : 'green') + '">' + esc(s.trangThai) + '</span>' : '',
     s.fresh ? '<span class="count-pill red">K' + S.maxK + '</span>' : ''
   ].filter(Boolean).join(' ');
+
+  let subSlotHtml = '';
+  if(s.subSlots && s.subSlots.length > 1){
+    subSlotHtml = '<div style="margin-top:12px">' +
+      '<div style="font-size:12px;font-weight:600;color:var(--text-3);text-transform:uppercase;margin-bottom:6px">Lịch phòng luân phiên theo tuần (' + s.subSlots.length + ' buổi)</div>' +
+      '<div class="ios-group">' +
+        s.subSlots.map((ss, idx) =>
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;' + (idx ? 'border-top:0.5px solid var(--sep);' : '') + 'font-size:13px">' +
+            '<span class="tnum" style="font-weight:600;color:var(--blue)">Tuần ' + esc(ss.tuan || '?') + '</span>' +
+            '<strong style="color:var(--text)">' + esc(ss.phong || 'TBA') + '</strong>' +
+          '</div>'
+        ).join('') +
+      '</div></div>';
+  }
 
   const swaps = opt ? computeCompatibleSwaps(opt, 12) : [];
   liveSwapState = {fromOpt:opt, swaps};
@@ -119,6 +156,7 @@ function openInspector(s){
     capLine +
     '<div style="font-size:14px;margin-bottom:8px"><strong>Ghi chú:</strong> ' + esc(s.ghiChu || 'Toàn trường') + (s.chuY ? '<div style="color:var(--amber);margin-top:3px"><strong>Chú ý:</strong> ' + esc(s.chuY) + '</div>' : '') + '</div>' +
     '<div style="font-size:12px;font-weight:600;color:var(--text-3);text-transform:uppercase">Tuần học (' + esc(s.tuan || 'Tất cả') + ')</div>' + wkHtml +
+    subSlotHtml +
     swapHtml;
 
   $('inspFoot').innerHTML =
@@ -194,7 +232,8 @@ function cfgMatches(o, kw, exKw){
 function cfgTileHtml(o, isTN){
   const sel = isTN ? CfgModal.draftTN.has(o.maLop) : CfgModal.draftMain.has(o.maLop);
   const burned = S.burned.has(o.maLop);
-  const tm = o.rows.map(r => (r.thu ? DAY_S[r.thu] : 'Không cố định') + (r.start != null ? ' ' + fmtMin(r.start) + '–' + fmtMin(r.end) : '') + (r.phong ? ' · ' + esc(r.phong) : '')).join('<br>');
+  const lines = compactSchedLines(o.rows);
+  const tm = lines.length ? lines.join('<br>') : 'Không cố định giờ';
   const capTxt = (o.sldk != null && o.slmax) ? ('Sĩ số: ' + o.sldk + '/' + o.slmax) : (o.slmax ? ('Chưa có SLĐK (Max: ' + o.slmax + ')') : '');
   return '<div class="bt-tile ' + (sel ? 'sel ' : '') + (burned ? 'burned' : '') + '">' +
     '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer">' +
@@ -205,6 +244,7 @@ function cfgTileHtml(o, isTN){
     (capTxt ? '<div class="tnum" style="font-size:12px;color:var(--text-3)">' + capTxt + '</div>' : '') +
     '<div style="font-size:12px;color:var(--text-3)">' + esc(o.ghiChu || 'Toàn trường') + '</div>' +
     '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
+      (o.linkedParent ? '<span class="count-pill blue">Cụm LT ' + esc(o.linkedParent) + '</span>' : '') +
       (o.teachingType ? '<span class="count-pill purple">' + esc(o.teachingType) + '</span>' : '') +
       (o.dotMo ? '<span class="count-pill">Đợt ' + esc(o.dotMo) + '</span>' : '') +
       (o.fresh ? '<span class="count-pill red">K' + S.maxK + '</span>' : '') +
@@ -241,7 +281,8 @@ function renderConfig(){
     const tnFilt = h.tnList.filter(o => cfgMatches(o, kw, exKw));
     const tnOn = !!S.includeTN[CfgModal.course.hp];
     html += '<div class="lt-card" style="border-color:rgba(110,63,214,.35)"><div class="lt-head" style="background:var(--purple-tint)">' +
-      '<div><strong style="color:var(--purple)">Kíp Thí nghiệm (TN) — ' + tnFilt.length + ' / ' + h.tnList.length + ' lớp</strong></div>' +
+      '<div><strong style="color:var(--purple)">Kíp Thí nghiệm (TN) — ' + tnFilt.length + ' / ' + h.tnList.length + ' lớp</strong>' +
+      (h.hasLinkedTN ? ' <span class="count-pill blue" style="margin-left:6px">Tự ghép đúng cụm lớp mẹ</span>' : '') + '</div>' +
       '<button class="btn ' + (tnOn ? 'btn-purple' : 'btn-quiet') + ' btn-xs" data-act="toggleTNInConfig">' + (tnOn ? '✓ Đang bật Kèm TN' : '+ Bật xếp Kèm TN') + '</button>' +
     '</div><div class="bt-grid">' +
       (tnFilt.length ? tnFilt.map(o => cfgTileHtml(o, true)).join('') : '<div style="padding:14px;color:var(--text-3)">Không có kíp TN nào khớp bộ lọc.</div>') +

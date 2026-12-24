@@ -63,7 +63,15 @@ function buildDemoDB(){
     // EM1170 (Kíp Tối) & MI2020 (KSCSDT)
     ['179001','179001','EM1170','Pháp luật đại cương','Introduction to Law','2(2-0-0-4)',4,'16:00-17:30','','','','C9-201','LT',W,Std,'Toàn trường','',132,140,R,'','Offline','AB'],
     ['179002','179002','EM1170','Pháp luật đại cương','Introduction to Law','2(2-0-0-4)',3,'17:45-19:25','1','2','Tối','No5-40TQB','LT',W,Std,'Lớp buổi tối','',65,120,R,'','Offline','AB'],
-    ['179601','179601','MI2020','Xác suất thống kê','Probability & Statistics','3(2-2-0-6)',5,'12:30-14:55','','','','D7-304','LT+BT',W,'KSCSDT','Kỹ sư chuyên sâu ĐT','',42,60,R,'','Offline','AB']
+    ['179601','179601','MI2020','Xác suất thống kê','Probability & Statistics','3(2-2-0-6)',5,'12:30-14:55','','','','D7-304','LT+BT',W,'KSCSDT','Kỹ sư chuyên sâu ĐT','',42,60,R,'','Offline','AB'],
+
+    // MSE3019 (Thí nghiệm luân phiên 6 phòng khác nhau qua 6 tuần — 1 mã lớp 779020)
+    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','D8-701','TN','28',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
+    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C14B','TN','29',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
+    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','Nha B-102','TN','30',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
+    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C5-301A','TN','31',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
+    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C14B','TN','32',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB'],
+    ['779020','779020','MSE3019','Thí nghiệm II','Materials Lab II','2(0-0-4-4)',5,'12:30-17:30','','','','C5-10-101','TN','34',Std,'Kíp TN luân phiên','',12,20,R,'','Offline','AB']
   ];
   return ingestRowsToDB(rows, 1, 'TKB20262-Demo.xlsx', true);
 }

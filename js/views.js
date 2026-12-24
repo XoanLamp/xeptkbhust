@@ -139,7 +139,7 @@ function renderCourses(){
               : (pin ? '<span class="pin">· Ghim ' + pin.length + '/' + totalOpts + '</span>' : '<span>· ' + totalOpts + ' lớp</span>')) +
             (!progOk ? '<span class="warn">· ' + esc(Array.from(c.programs).join('/')) + '</span>' : '') +
           '</div>' +
-          (h.hasSeparateTN ? '<button type="button" class="tn-chip ' + (tnOn ? 'on' : '') + '" data-act="toggleTN" data-code="' + esc(hp) + '">' + (tnOn ? '✓ ' : '+ ') + 'Kèm TN (' + h.tnList.length + ' kíp)</button>' : '') +
+          (h.hasSeparateTN ? '<button type="button" class="tn-chip ' + (tnOn ? 'on' : '') + '" data-act="toggleTN" data-code="' + esc(hp) + '">' + (tnOn ? '✓ ' : '+ ') + (h.hasLinkedTN ? 'Kèm TN theo cụm (' : 'Kèm TN (') + h.tnList.length + ' kíp)</button>' : '') +
         '</div>' +
         '<div class="course-acts">' +
           '<button class="row-link" data-act="openConfig" data-code="' + esc(hp) + '">Chọn lớp</button>' +
@@ -277,9 +277,12 @@ function addCourse(hp){
   if(!S.courses[hp]) return;
   if(S.selected.includes(hp)){ toast(hp + ' đã có trong danh sách.', {type:'warn'}); clearSearch(); return; }
   S.selected.push(hp);
+  // Auto-enable Kèm TN if this course has cluster-linked TN (Mã_lớp_kèm pointing to mother LT/LT+BT)
+  const h = hierarchyCore(S.courses[hp], readCfg(), getLocalDB());
+  if(h.hasLinkedTN) S.includeTN[hp] = true;
   S.recent = [hp].concat(S.recent.filter(x => x !== hp)).slice(0, 8);
   clearSearch(); renderCourses(); if(Bus.commit) Bus.commit();
-  toast('Đã thêm ' + hp + ' — ' + S.courses[hp].ten);
+  toast('Đã thêm ' + hp + (h.hasLinkedTN ? ' (kèm TN theo cụm)' : ''));
 }
 
 function removeCourse(hp){

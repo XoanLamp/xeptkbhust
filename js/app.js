@@ -250,21 +250,19 @@ async function solve(){
 
   showCanvasState('results');
   renderResults(true);
-  const ms = Math.round(performance.now() - t0);
   if(S.complete){
-    toast('Tìm thấy đủ ' + S.entries.length.toLocaleString('vi-VN') + ' phương án (' + ms + ' ms)');
+    toast('Đã xếp ' + S.entries.length.toLocaleString('vi-VN') + ' phương án', {ms:1900});
   } else {
-    toast('Đã nạp top ' + S.entries.length.toLocaleString('vi-VN') + ' phương án (' + ms + ' ms) — đang đếm tổng chính xác…');
-    // Run exact BigInt Connected-Component + Bitmask counter in background Worker!
+    toast('Đã nạp top ' + S.entries.length.toLocaleString('vi-VN') + ' phương án', {ms:1900});
+    // Run exact BigInt Connected-Component + Bitmask counter in background Worker and pulse pill silently (no giant double-toast!)
     runExactCountAsync(cfg, 2800).then(cnt => {
       if(cTok !== exactCountToken || S.quick) return;
       S.exactCounting = false;
       S.exactTotal = cnt.total;
       S.exactCapped = !!cnt.capped;
       renderTotalCountBadge();
-      if(cnt.totalNum > S.entries.length){
-        toast((cnt.capped ? 'Hơn ' : 'Tổng chuẩn: ') + formatBigVi(cnt.total) + ' phương án hợp lệ (đang duyệt top ' + S.entries.length.toLocaleString('vi-VN') + ')', {ms:4200});
-      }
+      const pill = $('totalFoundNote');
+      if(pill){ pill.classList.remove('pop'); void pill.offsetWidth; pill.classList.add('pop'); }
     }).catch(() => {
       if(cTok !== exactCountToken) return;
       S.exactCounting = false;

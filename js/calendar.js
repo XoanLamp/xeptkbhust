@@ -233,11 +233,20 @@ function renderMobileDayView(sess, days){
   listEl.innerHTML = cards;
 }
 
+function sessionForWeek(s, wNum){
+  if(!s.subSlots || s.subSlots.length <= 1) return s;
+  const hit = s.subSlots.find(ss => ss.weeks && ss.weeks.includes(wNum));
+  if(!hit) return s;
+  return Object.assign({}, s, {phong:hit.phong || s.phong, zone:hit.zone || s.zone});
+}
+
 function renderCalendar(animateTiles = true){
   const e = cur(); if(!e) return;
   hideTooltip();
   const wk = $('weekSelect').value;
-  const sess = wk === 'ALL' ? e.sessions : e.sessions.filter(s => !s.weeks.size || s.weeks.has(+wk));
+  const sess = wk === 'ALL'
+    ? e.sessions
+    : e.sessions.filter(s => !s.weeks.size || s.weeks.has(+wk)).map(s => sessionForWeek(s, +wk));
   UI.calSessions = sess;
 
   const isMob = isMobileViewport();

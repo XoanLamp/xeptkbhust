@@ -87,6 +87,8 @@
   transition:background .15s,color .15s;
 }
 .exact-count-btn:hover{background:var(--blue-tint);color:var(--blue)}
+.exact-count-btn.pop{animation:exactPop .38s var(--ease-spring)}
+@keyframes exactPop{0%{transform:scale(.94)}50%{transform:scale(1.06)}100%{transform:none}}
 .exact-count-btn.counting::before{
   content:"";width:10px;height:10px;border-radius:50%;
   border:1.6px solid var(--sep-strong);border-top-color:var(--blue);

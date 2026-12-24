@@ -12,6 +12,27 @@ const {
   makeFreshRegex, isFreshRows
 } = TKB.utils;
 
+function formatWeekRanges(weekSet){
+  const arr = (weekSet instanceof Set ? Array.from(weekSet) : (Array.isArray(weekSet) ? weekSet : [])).slice().sort((a, b) => a - b);
+  if(!arr.length) return '';
+  const parts = [];
+  let s = arr[0], p = arr[0];
+  for(let i = 1; i < arr.length; i++){
+    if(arr[i] === p + 1) p = arr[i];
+    else { parts.push(s === p ? String(s) : (s + '-' + p)); s = p = arr[i]; }
+  }
+  parts.push(s === p ? String(s) : (s + '-' + p));
+  return parts.join(',');
+}
+
+function formatRoomSummary(rooms){
+  const list = (rooms || []).filter(Boolean);
+  if(!list.length) return '';
+  if(list.length === 1) return list[0];
+  if(list.length === 2) return list[0] + ' / ' + list[1];
+  return list[0] + ' (+' + (list.length - 1) + ' phòng)';
+}
+
 function hierarchyCore(course, cfg, db){
   const re = makeFreshRegex(db.maxK);
   const all = {};
@@ -28,19 +49,53 @@ function hierarchyCore(course, cfg, db){
     if(cfg.strictProg && hasProg && !rows.some(r => r.maQL === cfg.program)) continue;
     vis[ml] = rows;
   }
+  const isRowTN = r => String(r && r.loai || '').trim().toUpperCase() === 'TN';
+  const isTNClass = ml => isRowTN(vis[ml][0]);
   const link = ml => {
     const k = all[ml][0].kem;
     if(!k || k === ml || !all[k]) return null;
     if(all[k][0].kem === ml && ml < k) return null;
     return k;
   };
-  const parents = new Set();
-  for(const ml in vis){ const k = link(ml); if(k) parents.add(k); }
+  // Only non-TN children (BT/TH) absorb their parent LT into a parent->child group.
+  // TN->TN children absorb their parent TN; TN->LT/BT children keep linkedParent to enforce cluster pairing!
+  const parents = new Set(), tnParents = new Set();
+  for(const ml in vis){
+    const k = link(ml);
+    if(!k) continue;
+    if(isTNClass(ml)){ if(isRowTN(all[k][0])) tnParents.add(k); }
+    else parents.add(k);
+  }
 
   const groups = {}, standalone = [], tnList = [];
   for(const ml in vis){
-    if(parents.has(ml)) continue;
+    if(parents.has(ml) || tnParents.has(ml)) continue;
+    const rows = vis[ml], first = rows[0];
+    const tnFlag = isTNClass(ml);
     const k = link(ml);
+
+    if(tnFlag){
+      let validParent = null, tnPRows = [];
+      if(k){
+        let pCheck = all[k].slice();
+        if(cfg.skipCancelled) pCheck = pCheck.filter(r => !r.cancelled);
+        if(cfg.onlyOpenReg) pCheck = pCheck.filter(r => !r.notOpenReg && (!db.hasRegStatusCol || norm(r.trangThai || '').includes('dang ky')));
+        if(!pCheck.length) continue;
+        if(isRowTN(all[k][0])) tnPRows = pCheck;
+        else validParent = k;
+      }
+      const comb = rows.concat(tnPRows);
+      tnList.push({
+        maLop:ml, parent:tnPRows.length ? k : null, linkedParent:validParent, loai:first.loai, ghiChu:first.ghiChu, chuY:first.chuY || '',
+        maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
+        canTN:false, trangThai:first.trangThai || '',
+        notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
+        sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:true,
+        rows, parentRows:tnPRows, comb
+      });
+      continue;
+    }
+
     let pRows = [];
     if(k){
       pRows = all[k].slice();
@@ -48,26 +103,26 @@ function hierarchyCore(course, cfg, db){
       if(cfg.onlyOpenReg) pRows = pRows.filter(r => !r.notOpenReg && (!db.hasRegStatusCol || norm(r.trangThai || '').includes('dang ky')));
       if(!pRows.length) continue;
     }
-    const rows = vis[ml], comb = rows.concat(pRows), first = rows[0];
-    const isTN = String(first.loai || '').trim().toUpperCase() === 'TN' && !k;
+    const comb = rows.concat(pRows);
     const opt = {
-      maLop:ml, parent:k, loai:first.loai, ghiChu:first.ghiChu, chuY:first.chuY || '',
+      maLop:ml, parent:k, linkedParent:null, loai:first.loai, ghiChu:first.ghiChu, chuY:first.chuY || '',
       maQL:first.maQL, teachingType:first.teachingType || '', dotMo:first.dotMo || '',
       canTN:comb.some(r => !!r.canTN), trangThai:first.trangThai || '',
       notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
-      sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN,
+      sldk:first.sldk, slmax:first.slmax, fresh:isFreshRows(comb, re), isTN:false,
       rows, parentRows:pRows, comb
     };
     if(k){ (groups[k] = groups[k] || {code:k, parentRows:pRows, list:[]}).list.push(opt); }
-    else if(isTN) tnList.push(opt);
     else standalone.push(opt);
   }
   const mainCount = Object.values(groups).reduce((s, g) => s + g.list.length, 0) + standalone.length;
   if(mainCount === 0 && tnList.length > 0){
-    tnList.forEach(o => { o.isTN = false; standalone.push(o); });
+    tnList.forEach(o => { o.isTN = false; o.linkedParent = null; standalone.push(o); });
     tnList.length = 0;
   }
-  return {groups, standalone, tnList, hasSeparateTN:(mainCount > 0 && tnList.length > 0)};
+  const hasSeparateTN = (mainCount > 0 && tnList.length > 0);
+  const hasLinkedTN = hasSeparateTN && tnList.some(o => !!o.linkedParent);
+  return {groups, standalone, tnList, hasSeparateTN, hasLinkedTN};
 }
 
 function flatMain(h){
@@ -78,31 +133,52 @@ function flatMain(h){
 }
 
 function makeOptCore(raw, course, locked, uidObj, bucketKey){
-  const sessions = [], byKey = new Map();
+  const sessions = [], bySlot = new Map();
   for(const r of raw.comb){
     if(r.thu == null || r.start == null) continue;
-    const k = [r.maLop, r.thu, r.start, r.end, r.tuan].join('|');
-    if(byKey.has(k)){
-      const existing = byKey.get(k);
-      if(r.phong && !existing.phong.split(' / ').includes(r.phong)){
-        existing.phong = existing.phong ? (existing.phong + ' / ' + r.phong) : r.phong;
+    // Consolidate rotating-room weekly rows of the SAME (maLop, thu, start, end) into 1 session
+    // while keeping exact per-week room schedule in sObj.subSlots!
+    const k = [r.maLop, r.thu, r.start, r.end].join('|');
+    const wkArr = (r.weeks instanceof Set ? Array.from(r.weeks) : (Array.isArray(r.weeks) ? r.weeks : [])).slice().sort((a, b) => a - b);
+    const roomStr = (r.phong || '').trim();
+    if(bySlot.has(k)){
+      const existing = bySlot.get(k);
+      wkArr.forEach(w => existing.weeks.add(w));
+      if(roomStr && !existing.rooms.includes(roomStr)) existing.rooms.push(roomStr);
+      const sameWeekSlot = existing.subSlots.find(ss => ss.tuan === (r.tuan || ''));
+      if(sameWeekSlot){
+        if(roomStr && !sameWeekSlot.phong.split(' / ').includes(roomStr)){
+          sameWeekSlot.phong = sameWeekSlot.phong ? (sameWeekSlot.phong + ' / ' + roomStr) : roomStr;
+        }
+      } else {
+        existing.subSlots.push({tuan:r.tuan || formatWeekRanges(wkArr), weeks:wkArr, phong:roomStr, zone:r.zone});
       }
+      existing.phong = formatRoomSummary(existing.rooms);
+      if(existing.weeks.size) existing.tuan = formatWeekRanges(existing.weeks);
       continue;
     }
-    const wkArr = r.weeks instanceof Set ? Array.from(r.weeks) : (Array.isArray(r.weeks) ? r.weeks : []);
+    const rooms = roomStr ? [roomStr] : [];
     const sObj = {
-      thu:r.thu, start:r.start, end:r.end, phong:r.phong || '', loai:r.loai,
-      weeks:new Set(wkArr), tuan:r.tuan || '', maLop:r.maLop, reg:raw.maLop,
+      thu:r.thu, start:r.start, end:r.end, phong:roomStr, rooms,
+      subSlots:[{tuan:r.tuan || formatWeekRanges(wkArr), weeks:wkArr, phong:roomStr, zone:r.zone}],
+      loai:r.loai, weeks:new Set(wkArr), tuan:r.tuan || formatWeekRanges(wkArr),
+      maLop:r.maLop, reg:raw.maLop,
       hp:course.hp, ten:course.ten, ghiChu:r.ghiChu || '', chuY:r.chuY || '',
       maQL:r.maQL, teachingType:r.teachingType || '', dotMo:r.dotMo || '',
       trangThai:r.trangThai || '', notOpenReg:!!(raw.notOpenReg || r.notOpenReg), regClosed:!!(raw.regClosed || r.regClosed),
       zone:r.zone, fresh:raw.fresh, locked,
-      isTN:!!raw.isTN, bucketKey:bucketKey || (raw.isTN ? course.hp + '::TN' : course.hp),
+      isTN:!!raw.isTN, linkedParent:raw.linkedParent || null,
+      bucketKey:bucketKey || (raw.isTN ? course.hp + '::TN' : course.hp),
       sldk:r.sldk, slmax:r.slmax
     };
-    byKey.set(k, sObj);
+    bySlot.set(k, sObj);
     sessions.push(sObj);
   }
+  sessions.forEach(s => {
+    if(s.subSlots.length > 1){
+      s.subSlots.sort((a, b) => ((a.weeks && a.weeks[0]) || 999) - ((b.weeks && b.weeks[0]) || 999));
+    }
+  });
   let internal = false;
   for(let i = 0; i < sessions.length && !internal; i++){
     for(let j = i + 1; j < sessions.length; j++){
@@ -117,7 +193,7 @@ function makeOptCore(raw, course, locked, uidObj, bucketKey){
     : (raw.parentRows && raw.parentRows[0] ? ratio(raw.parentRows[0].sldk, raw.parentRows[0].slmax) : null);
   const slmaxEff = raw.slmax || (raw.parentRows && raw.parentRows[0] ? raw.parentRows[0].slmax : null);
   return {
-    uid:++uidObj.n, maLop:raw.maLop, parent:raw.parent, hp:course.hp, ten:course.ten,
+    uid:++uidObj.n, maLop:raw.maLop, parent:raw.parent, linkedParent:raw.linkedParent || null, hp:course.hp, ten:course.ten,
     isTN:!!raw.isTN, bucketKey:bucketKey || (raw.isTN ? course.hp + '::TN' : course.hp),
     fresh:raw.fresh, locked, sessions, rows:raw.comb, fill, slmax:slmaxEff,
     smallCap:(fill == null && slmaxEff != null && slmaxEff < 45),
@@ -131,6 +207,12 @@ function optConflictCore(a, b, alt, gap, gapDiffZone){
     if(a.orSlot != null && b.orSlot != null && a.orSlot !== b.orSlot){
       if(a.orSlot < b.orSlot ? a.orCourseIdx >= b.orCourseIdx : b.orCourseIdx >= a.orCourseIdx) return true;
     }
+  }
+  // Enforce HUST cluster rule: if a TN class has Mã_lớp_kèm pointing to a mother LT or BT/LT+BT class,
+  // it may ONLY pair with that exact mother cluster!
+  if(a.hp === b.hp && a.isTN !== b.isTN){
+    const tn = a.isTN ? a : b, main = a.isTN ? b : a;
+    if(tn.linkedParent && main.maLop !== tn.linkedParent && main.parent !== tn.linkedParent) return true;
   }
   for(const s1 of a.sessions){
     for(const s2 of b.sessions){
@@ -196,18 +278,23 @@ function prepareCore(cfg, db){
     if(!raw) raw = h.standalone.find(o => o.maLop === code);
     if(!raw) raw = h.tnList.find(o => o.maLop === code);
     if(!raw){
-      const k = rows[0].kem, pr = (k && k !== code && db.classes[k]) ? db.classes[k] : [];
-      const comb = rows.concat(pr);
       const isTN = String(rows[0].loai || '').trim().toUpperCase() === 'TN' && h.hasSeparateTN;
+      const k = rows[0].kem;
+      const pr = (!isTN && k && k !== code && db.classes[k]) ? db.classes[k] : [];
+      const comb = rows.concat(pr);
       raw = {
-        maLop:code, parent:pr.length ? k : null, loai:rows[0].loai, ghiChu:rows[0].ghiChu, chuY:rows[0].chuY || '',
+        maLop:code, parent:pr.length ? k : null, linkedParent:(isTN && k && k !== code && db.classes[k]) ? k : null,
+        loai:rows[0].loai, ghiChu:rows[0].ghiChu, chuY:rows[0].chuY || '',
         maQL:rows[0].maQL, teachingType:rows[0].teachingType || '', dotMo:rows[0].dotMo || '',
         notOpenReg:comb.some(r => !!r.notOpenReg), regClosed:comb.some(r => !!r.regClosed),
         rows, parentRows:pr, comb, fresh:isFreshRows(comb, re), isTN, sldk:rows[0].sldk, slmax:rows[0].slmax
       };
     }
     const bKey = raw.isTN ? (hp + '::TN') : hp;
-    if(raw.isTN) autoTN[hp] = true;
+    if(raw.isTN){
+      autoTN[hp] = true;
+      if(raw.linkedParent && !lockedParent[hp]) lockedParent[hp] = raw.linkedParent;
+    }
     if(lockedExact[bKey]) return {ok:false, kind:'dup', a:lockedExact[bKey].maLop, b:code, hp:raw.isTN ? hp + ' (TN)' : hp};
     lockedExact[bKey] = makeOptCore(raw, course, true, uidObj, bKey);
   }
@@ -235,7 +322,7 @@ function prepareCore(cfg, db){
     const valid = [], noTimeCands = [];
 
     for(const raw of raws){
-      if(plock && raw.parent !== plock) continue;
+      if(plock && raw.parent !== plock && raw.maLop !== plock) continue;
       if(pin && !pin.includes(raw.maLop)){ n.pin++; continue; }
       if(burned.has(raw.maLop) || (raw.parent && burned.has(raw.parent))){ n.burn++; continue; }
       if(cfg.skipFresh && raw.fresh){ n.fresh++; continue; }
@@ -1077,7 +1164,7 @@ function optimizeScheduleCore(baseOpts, baseNoTime, maxSwaps, frozenKeys, goalKe
 }
 
 TKB.solverCore = {
-  hierarchyCore, flatMain, makeOptCore, optConflictCore, violatesCore, optionHeuristicCore, prepareCore, makeSearcherCore, solveAllCore, countExactSolutionsCore, countSolutionsCore, pairConflictsCore, buildRecoveryCandidatesCore, evalRecoveryCore, routing, evaluate, scoreWithWeights, SORTS, optimizeScheduleCore
+  formatWeekRanges, formatRoomSummary, hierarchyCore, flatMain, makeOptCore, optConflictCore, violatesCore, optionHeuristicCore, prepareCore, makeSearcherCore, solveAllCore, countExactSolutionsCore, countSolutionsCore, pairConflictsCore, buildRecoveryCandidatesCore, evalRecoveryCore, routing, evaluate, scoreWithWeights, SORTS, optimizeScheduleCore
 };
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

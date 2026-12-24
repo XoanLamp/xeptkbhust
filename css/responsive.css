@@ -295,7 +295,8 @@
   .onboard{padding:12px}
   .drop-card{padding:24px 16px}
   .glass-tooltip{display:none!important}
-  .toast-dock{bottom:calc(70px + var(--safe-bottom))}
+  .toast-dock{bottom:calc(66px + var(--safe-bottom))}
+  .toast{padding:6.5px 12px;border-radius:14px;font-size:12px;gap:7px;max-width:min(84vw,310px)}
 
   /* Native iOS Floating Bottom Tab Bar */
   .mobile-tabbar{

@@ -38,20 +38,31 @@ function syncAllSegThumbs(immediate = false){
 }
 
 function toast(msg, o = {}){
+  const dock = $('toastDock');
+  if(!dock) return;
+  // Coalesce: never pile multiple bulky toasts on top of each other on mobile!
+  while(dock.children.length >= 1) dock.firstElementChild.remove();
   const el = document.createElement('div');
   el.className = 'toast' + (o.type ? ' ' + o.type : '');
-  el.innerHTML = '<span class="tdot"></span><span>' + esc(msg) + '</span>';
+  el.innerHTML = '<span class="tdot"></span><span class="tmsg">' + esc(msg) + '</span>';
+  const dismiss = () => {
+    if(el.classList.contains('leaving')) return;
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 190);
+  };
+  el.addEventListener('click', e => {
+    if(!e.target.closest('button')) dismiss();
+  });
   if(o.action && o.fn){
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = o.action;
     b.onclick = () => { o.fn(); el.remove(); };
     el.appendChild(b);
   }
-  $('toastDock').appendChild(el);
-  setTimeout(() => {
-    el.classList.add('leaving');
-    setTimeout(() => el.remove(), 210);
-  }, o.ms || 3800);
+  dock.appendChild(el);
+  const ttl = o.ms || (o.action ? 4600 : 2300);
+  setTimeout(dismiss, ttl);
 }
 
 function closePopovers(){
