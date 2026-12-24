@@ -349,6 +349,9 @@
   .sheet-head h3{font-size:16.5px}
   .sheet-body{padding:13px 16px}
   .sheet-foot{padding:10px 16px calc(11px + var(--safe-bottom))}
+  #sheet-info .data-table th,#sheet-info .data-table td{padding:9px 10px;font-size:13px}
+  .sis-order-banner{padding:10px 14px;font-size:12.5px}
+  .info-sort-bar{padding:8px 14px;gap:8px}
   .kv-grid,.opt-controls-grid,.mini-cal-grid{grid-template-columns:1fr}
   .bt-grid{grid-template-columns:1fr}
   .stats-summary{grid-template-columns:repeat(2,1fr);gap:10px}

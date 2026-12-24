@@ -54,6 +54,7 @@ const UI = {
   activeMainTab:'planner',
   activeSbTab:'courses',
   mobilePane:'courses',
+  sisSortMode:'priority',
   calGlideDir:0,
   lastCanvasState:'empty',
   lastFocus:null,

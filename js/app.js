@@ -34,7 +34,7 @@ const {
 } = TKB.calendar;
 const { initDragSwap, isDragging, cleanupDragSwap } = TKB.dragSwap;
 const {
-  getScheduleRows, updateSisProgress, openInfoSheet, openInspector, performLiveSwap, openClusterSheet,
+  getScheduleRows, updateSisProgress, renderInfoSheetBody, openInfoSheet, openInspector, performLiveSwap, openClusterSheet,
   CfgModal, openConfig, renderConfig, saveConfig,
   openOrModal, updateOrModalPreview, stepOrPick, saveOrGroup, extractSisCodes
 } = TKB.modals;
@@ -82,10 +82,20 @@ function commit(){
 
 function setFeas(state, title, desc){
   const bar = $('feasBar');
-  if(!bar) return;
-  bar.dataset.s = state;
-  $('feasTitle').textContent = title;
-  $('feasDesc').textContent = desc;
+  if(bar){
+    bar.dataset.s = state;
+    $('feasTitle').textContent = title;
+    $('feasDesc').textContent = desc;
+  }
+  const ep = $('emptyFeasPill'), et = $('emptyFeasText');
+  if(ep && et){
+    const ready = hasData() && (S.selected.length > 0 || S.orGroups.length > 0 || S.locked.size > 0);
+    ep.hidden = !ready;
+    if(ready){
+      ep.dataset.s = state;
+      et.textContent = title + ' · ' + desc;
+    }
+  }
 }
 
 function scheduleFeas(){
@@ -429,6 +439,12 @@ Object.assign(Bus, {
    ========================================================================== */
 const ACTIONS = {
   pickFile:() => $('fileInput').click(),
+  focusSearch:() => {
+    if(isMobileViewport()) switchMobileTab('courses');
+    else { switchTab('planner'); switchSbTab('courses'); }
+    const inp = $('qInput');
+    if(inp){ inp.focus(); inp.select(); }
+  },
   openExcelSheet:() => { renderTopStatus(); openSheet('sheet-excel'); },
   startDemo:() => startDemo(),
   startDemoFromSheet:() => { closeSheet('sheet-excel'); startDemo(); },
@@ -575,6 +591,15 @@ const ACTIONS = {
   backToPrevSearch:() => backToPrevSearch(),
   colorMode:el => { S.disp.colorMode = el.dataset.cm; syncDisplayControls(); renderCalendar(false); commit(); },
   openInfo:() => openInfoSheet(),
+  sisSort:el => {
+    UI.sisSortMode = (el.dataset.mode === 'course') ? 'course' : 'priority';
+    renderInfoSheetBody();
+  },
+  copyHot:() => {
+    const hot = getScheduleRows('priority').filter(r => r.sisBucket === 1 && r.primary);
+    if(!hot.length){ toast('Không có lớp ưu tiên săn gấp nào.', {type:'warn'}); return; }
+    copyText(hot.map(r => r.code).join(', '), 'Đã chép ' + hot.length + ' mã săn gấp (TN, Thể chất, Triết & sắp hết slot).');
+  },
   openConfig:el => openConfig(el.dataset.code),
   cfgPreset:el => { CfgModal.preset = el.dataset.p; document.querySelectorAll('#cfgPresetSeg button').forEach(b => b.classList.toggle('on', b === el)); updateSegThumb($('cfgPresetSeg')); renderConfig(); },
   cfgDay:el => {
@@ -647,8 +672,27 @@ const ACTIONS = {
     promptSaveRegisteredOnLock();
   },
   copy:el => copyText(el.dataset.text, el.dataset.msg),
-  copyPrimary:() => { closePopovers(); const e = cur(); if(e) copyText((e.allOpts || e.opts).map(o => o.maLop).join(', '), 'Đã chép mã lớp cần nhập SIS.'); },
-  copyAll:() => { closePopovers(); const rows = getScheduleRows(); copyText(rows.map(r => r.code).join(', '), 'Đã chép toàn bộ ' + rows.length + ' mã lớp.'); },
+  copyPrimary:() => {
+    closePopovers();
+    const rows = getScheduleRows().filter(r => r.primary);
+    if(!rows.length) return;
+    const isPrio = (UI.sisSortMode || 'priority') === 'priority';
+    const hasOrd = rows.some(r => r.sisOrder === 1);
+    const note = isPrio
+      ? (hasOrd ? 'Đã chép mã SIS (ưu tiên săn slot · TN trước LT+BT).' : 'Đã chép mã SIS theo thứ tự ưu tiên săn slot.')
+      : (hasOrd ? 'Đã chép mã SIS (đúng thứ tự TN trước LT+BT).' : 'Đã chép mã lớp cần nhập SIS.');
+    copyText(rows.map(r => r.code).join(', '), note);
+  },
+  copyAll:() => {
+    closePopovers();
+    const rows = getScheduleRows();
+    const isPrio = (UI.sisSortMode || 'priority') === 'priority';
+    const hasOrd = rows.some(r => r.sisOrder === 1);
+    const note = isPrio
+      ? ('Đã chép ' + rows.length + ' mã theo thứ tự ưu tiên săn slot' + (hasOrd ? ' (TN trước LT+BT).' : '.'))
+      : (hasOrd ? ('Đã chép ' + rows.length + ' mã (đúng thứ tự TN trước LT+BT).') : ('Đã chép toàn bộ ' + rows.length + ' mã lớp.'));
+    copyText(rows.map(r => r.code).join(', '), note);
+  },
   copySelectedHPs:() => {
     if(!S.selected.length){ toast('Bạn chưa chọn học phần nào.', {type:'warn'}); return; }
     copyText(S.selected.join(', '), 'Đã chép mã môn: ' + S.selected.join(', '));

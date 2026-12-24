@@ -61,6 +61,95 @@ function renderTopStatus(){
       if(fn) fn.hidden = true;
     }
   }
+  renderEmptyState();
+}
+
+function renderEmptyState(){
+  const card = $('dropCard'), ico = $('emptyIco'), meta = $('emptyMetaPill'),
+    head = $('emptyHeading'), desc = $('emptyDesc'), btns = $('emptyBtns'),
+    hint = $('emptyHint'), feas = $('emptyFeasPill');
+  if(!card || !head || !desc || !btns) return;
+
+  const has = hasData();
+  const inOrSet = new Set();
+  S.orGroups.forEach(g => (g.courses || []).forEach(hp => inOrSet.add(hp)));
+  const regularCount = S.selected.filter(hp => !inOrSet.has(hp) && !!S.courses[hp]).length;
+  const orPickCount = S.orGroups.reduce((sum, g) => {
+    const avail = (g.courses || []).filter(hp => !!S.courses[hp]).length;
+    return sum + (avail ? Math.min(Math.max(1, parseInt(g.pick, 10) || 1), avail) : 0);
+  }, 0);
+  const totalSlots = regularCount + orPickCount;
+  const lockedCount = S.locked.size;
+
+  let totalCred = S.selected.filter(hp => !inOrSet.has(hp)).reduce((sum, hp) => sum + (S.courses[hp] ? S.courses[hp].credits : 0), 0);
+  S.orGroups.forEach(g => {
+    const k = Math.max(1, parseInt(g.pick, 10) || 1);
+    const crs = (g.courses || []).map(hp => S.courses[hp] ? S.courses[hp].credits : 0).sort((a, b) => b - a);
+    for(let i = 0; i < Math.min(k, crs.length); i++) totalCred += crs[i];
+  });
+
+  if(!has){
+    card.classList.remove('ready');
+    if(ico){
+      ico.classList.remove('ready');
+      ico.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
+    }
+    if(meta) meta.hidden = true;
+    if(feas) feas.hidden = true;
+    head.textContent = 'Bắt đầu xếp thời khóa biểu';
+    desc.innerHTML = 'Kéo thả file Excel TKB HUST (như <code>TKB20262-FULL.xlsx</code>) vào đây — xử lý trong Web Worker không giật lag, tự lưu IndexedDB để F5 không mất file.';
+    btns.innerHTML =
+      '<button type="button" class="btn btn-primary" data-act="pickFile">Chọn file Excel</button>' +
+      '<button type="button" class="btn btn-tinted" data-act="startDemo">Thử dữ liệu mẫu HUST</button>';
+    if(hint) hint.hidden = true;
+    return;
+  }
+
+  const courseCount = Object.keys(S.courses).length;
+  card.classList.add('ready');
+
+  if(totalSlots > 0 || lockedCount > 0){
+    if(ico){
+      ico.classList.add('ready');
+      ico.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/></svg>';
+    }
+    if(meta){
+      const parts = [S.fileName];
+      if(totalSlots > 0) parts.push(totalSlots + ' học phần · ' + fmtNum(totalCred) + ' TC');
+      if(lockedCount > 0) parts.push(lockedCount + ' lớp đang khóa');
+      meta.hidden = false;
+      meta.innerHTML = '<span class="dot"></span><span>' + esc(parts.join(' · ')) + '</span>';
+    }
+    if(feas) feas.hidden = false;
+    head.textContent = 'Sẵn sàng xếp thời khóa biểu';
+    desc.textContent = 'Dữ liệu TKB và danh sách môn của bạn đã được khôi phục sẵn. Nhấn xếp lịch ngay để xem các phương án tối ưu, hoặc nạp file Excel kỳ khác nếu cần cập nhật.';
+    btns.innerHTML =
+      '<button type="button" class="btn btn-primary" data-act="solve">Xếp lịch ngay</button>' +
+      '<button type="button" class="btn btn-quiet" data-act="pickFile">Nạp file Excel khác</button>';
+    if(hint){
+      hint.hidden = false;
+      hint.textContent = 'Mẹo: bạn vẫn có thể kéo thả file .xlsx mới trực tiếp vào khung này để thay thế.';
+    }
+  } else {
+    if(ico){
+      ico.classList.add('ready');
+      ico.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>';
+    }
+    if(meta){
+      meta.hidden = false;
+      meta.innerHTML = '<span class="dot"></span><span>' + esc(S.fileName + ' · ' + courseCount.toLocaleString('vi-VN') + ' học phần') + '</span>';
+    }
+    if(feas) feas.hidden = true;
+    head.textContent = 'Đã nạp xong dữ liệu TKB';
+    desc.textContent = 'Chọn các học phần bạn muốn học ở cột bên trái (Ctrl+K) để bắt đầu xếp lịch — hoặc nạp file Excel kỳ khác nếu cần thay đổi.';
+    btns.innerHTML =
+      '<button type="button" class="btn btn-primary" data-act="focusSearch">Chọn học phần ngay</button>' +
+      '<button type="button" class="btn btn-quiet" data-act="pickFile">Nạp file Excel khác</button>';
+    if(hint){
+      hint.hidden = false;
+      hint.textContent = 'Mẹo: kéo thả file Excel mới vào bất kỳ đâu trên trang để cập nhật kỳ mới.';
+    }
+  }
 }
 
 function renderCourses(){
@@ -96,7 +185,9 @@ function renderCourses(){
   $('credNote').textContent = note;
 
   if(!totalSlotsCount){
-    list.innerHTML = '<div style="text-align:center;padding:28px 16px;color:var(--text-3);font-size:13.5px">Chưa thêm môn nào.<br>Tìm ở ô trên hoặc bấm <strong>Thử dữ liệu mẫu</strong>.</div>';
+    list.innerHTML = hasData()
+      ? '<div style="text-align:center;padding:28px 16px;color:var(--text-3);font-size:13.5px">Chưa thêm môn nào.<br>Tìm mã học phần hoặc tên môn ở ô trên (<code>Ctrl+K</code>).</div>'
+      : '<div style="text-align:center;padding:28px 16px;color:var(--text-3);font-size:13.5px">Chưa thêm môn nào.<br>Nạp file Excel hoặc bấm <strong>Thử dữ liệu mẫu</strong>.</div>';
   } else {
     const cfg = readCfg(), db = getLocalDB();
     let html = '';
@@ -137,9 +228,18 @@ function renderCourses(){
           parts.push('<button type="button" class="tn-chip ' + (tnOn ? 'on' : '') + '" data-act="toggleTN" data-code="' + esc(hp) + '">' + (tnOn ? '✓ ' : '+ ') + (h.hasLinkedTN ? ('Kèm ' + labLbl + ' theo cụm (') : ('Kèm ' + labLbl + ' (')) + h.tnList.length + ' kíp)</button>');
         }
         if(h.hasReserveTN){
-          parts.push('<button type="button" class="tn-chip res ' + (resOn ? 'on' : '') + '" data-act="toggleReserveTN" data-code="' + esc(hp) + '" title="Dùng mã lớp bảo lưu ảo (không chiếm giờ trên lịch)">' + (resOn ? '✓ ' : '') + 'Đã qua TN (Bảo lưu)</button>');
+          const resCodeTag = h.reserveList.length === 1 ? (' · ' + h.reserveList[0].maLop) : '';
+          parts.push('<button type="button" class="tn-chip res ' + (resOn ? 'on' : '') + '" data-act="toggleReserveTN" data-code="' + esc(hp) + '" title="Dùng mã lớp bảo lưu ảo (không chiếm giờ trên lịch)">' + (resOn ? '✓ ' : '') + 'Bảo lưu TN' + esc(resCodeTag) + '</button>');
         }
-        tnChipsHtml = '<div class="tn-chip-row">' + parts.join('') + '</div>';
+        let tipHtml = '';
+        if(h.hasReserveTN){
+          if(!tnOn && !resOn){
+            tipHtml = '<div class="sis-tip-note warn">Thiếu mã TN — SIS yêu cầu ĐK lớp TN hoặc Bảo lưu trước LT+BT</div>';
+          } else {
+            tipHtml = '<div class="sis-tip-note">Lưu ý SIS: Nhập mã ' + (resOn ? 'Bảo lưu TN' : 'TN') + ' trước mã LT+BT</div>';
+          }
+        }
+        tnChipsHtml = '<div class="tn-chip-row">' + parts.join('') + '</div>' + tipHtml;
       }
 
       return '<div class="course-row" style="--h:' + hueFor(hp) + '">' +
@@ -170,6 +270,7 @@ function renderCourses(){
   rRow.hidden = !rec.length;
   rRow.innerHTML = rec.length ? '<span>Gần đây:</span>' + rec.map(c => '<button class="r-chip" data-act="addCourse" data-code="' + esc(c) + '">+' + esc(c) + '</button>').join('') : '';
   updateSolveCta();
+  renderEmptyState();
 }
 
 function renderRest(){
@@ -268,12 +369,17 @@ function runSearch(q){
   const rank = c => (c.hp === uq ? 0 : c.hp.startsWith(uq) ? 1 : 2) * 2 + (c.programs.has(S.program) ? 0 : 1);
   matches.sort((a, b) => rank(a) - rank(b) || a.hp.localeCompare(b.hp));
   SearchState.items = matches.slice(0, 12);
+  const cfgSearch = readCfg(), dbSearch = getLocalDB();
   menu.innerHTML = SearchState.items.map((c, i) => {
     const added = S.selected.includes(c.hp);
     const match = c.programs.has(S.program);
     const cnt = new Set(c.rows.map(r => r.maLop)).size;
+    const h = hierarchyCore(c, cfgSearch, dbSearch);
+    const structTag = h.hasReserveTN
+      ? '<span class="ac-struct-tag res">ĐK TN trước LT · Có bảo lưu</span>'
+      : (h.hasSeparateTN ? '<span class="ac-struct-tag">Kèm ' + esc(h.labLabel) + (h.hasLinkedTN ? ' cụm' : '') + '</span>' : '');
     return '<button type="button" class="ac-row" role="option" data-i="' + i + '" data-act="addCourse" data-code="' + esc(c.hp) + '">' +
-      '<div style="min-width:0"><div class="code">' + esc(c.hp) + '</div><div class="name">' + esc(c.ten) + '</div>' + (c.eng ? '<div class="en">' + esc(c.eng) + '</div>' : '') + '</div>' +
+      '<div style="min-width:0"><div class="code">' + esc(c.hp) + structTag + '</div><div class="name">' + esc(c.ten) + '</div>' + (c.eng ? '<div class="en">' + esc(c.eng) + '</div>' : '') + '</div>' +
       '<div class="meta tnum">' + fmtNum(c.credits) + ' TC · ' + cnt + ' lớp' + (added ? '<em class="ok">Đã thêm</em>' : match ? '' : '<em>' + esc(Array.from(c.programs).join(', ')) + '</em>') + '</div>' +
     '</button>';
   }).join('');
@@ -300,7 +406,18 @@ function addCourse(hp){
   }
   S.recent = [hp].concat(S.recent.filter(x => x !== hp)).slice(0, 8);
   clearSearch(); renderCourses(); if(Bus.commit) Bus.commit();
-  if(h.hasReserveTN) toast('Đã thêm ' + hp + ' (kèm ' + h.labLabel + ' · có lớp bảo lưu)');
+  if(h.hasReserveTN){
+    const resCode = h.reserveList[0] ? h.reserveList[0].maLop : '';
+    toast(hp + ': cần ĐK TN trước LT+BT', {
+      ms:4600,
+      action:'Dùng Bảo lưu',
+      fn:() => {
+        S.reserveTN[hp] = true; S.includeTN[hp] = true;
+        renderCourses(); if(Bus.commit) Bus.commit();
+        toast(hp + ': đã chuyển Bảo lưu TN' + (resCode ? ' (' + resCode + ')' : ''));
+      }
+    });
+  }
   else if(h.hasSeparateTN) toast('Đã thêm ' + hp + ' (tự động kèm ' + h.labLabel + (h.hasLinkedTN ? ' theo cụm' : '') + ')');
   else toast('Đã thêm ' + hp);
 }
@@ -511,7 +628,7 @@ function renderStatsView(){
 }
 
 TKB.views = {
-  SearchState, updateFilterBadge, renderTopStatus, renderCourses, renderRest, renderBusy, renderPrefs, renderRescueTrays, syncDisplayControls, syncControls, runSearch, hlAc, clearSearch, addCourse, removeCourse, addFromInput, savePlan, renderMiniCalendars, renderSavedView, renderStatsView
+  SearchState, updateFilterBadge, renderTopStatus, renderEmptyState, renderCourses, renderRest, renderBusy, renderPrefs, renderRescueTrays, syncDisplayControls, syncControls, runSearch, hlAc, clearSearch, addCourse, removeCourse, addFromInput, savePlan, renderMiniCalendars, renderSavedView, renderStatsView
 };
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

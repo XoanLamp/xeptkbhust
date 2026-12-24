@@ -269,18 +269,24 @@
       <!-- RIGHT MAIN CANVAS -->
       <section class="canvas glass-pane" aria-label="Khung thời khóa biểu">
 
-        <!-- STATE A: ONBOARDING -->
+        <!-- STATE A: ONBOARDING / READY WORKSPACE -->
         <div class="onboard" id="state-empty">
           <div class="drop-card" id="dropCard">
-            <div class="drop-ico">
+            <div class="drop-ico" id="emptyIco">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </div>
+            <div class="empty-meta-pill" id="emptyMetaPill" hidden></div>
             <h2 id="emptyHeading">Bắt đầu xếp thời khóa biểu</h2>
             <p id="emptyDesc">Kéo thả file Excel TKB HUST (như <code>TKB20262-FULL.xlsx</code>) vào đây — xử lý trong Web Worker không giật lag, tự lưu IndexedDB để F5 không mất file.</p>
-            <div class="drop-btns">
+            <div class="empty-feas-pill" id="emptyFeasPill" data-s="idle" hidden>
+              <span class="feas-dot"></span>
+              <span id="emptyFeasText">Đang kiểm tra…</span>
+            </div>
+            <div class="drop-btns" id="emptyBtns">
               <button class="btn btn-primary" data-act="pickFile">Chọn file Excel</button>
               <button class="btn btn-tinted" data-act="startDemo">Thử dữ liệu mẫu HUST</button>
             </div>
+            <div class="empty-hint" id="emptyHint" hidden></div>
             <div class="load-prog" id="loadProgBox" hidden>
               <div id="loadProgLabel" style="font-size:13px;color:var(--text-2);font-weight:500">Đang xử lý file…</div>
               <div class="load-prog-bar"><i id="loadProgFill"></i></div>
@@ -570,6 +576,14 @@
       <button class="sheet-x" data-act="closeSheet" aria-label="Đóng">×</button>
     </div>
     <div class="sheet-body" style="padding:0">
+      <div class="sis-order-banner" id="sisOrderBanner" hidden></div>
+      <div class="info-sort-bar" id="infoSortBar">
+        <div class="seg" id="sisSortSeg" role="tablist" aria-label="Thứ tự danh sách mã lớp">
+          <button type="button" class="on" data-act="sisSort" data-mode="priority">Ưu tiên săn slot</button>
+          <button type="button" data-act="sisSort" data-mode="course">Theo mã HP</button>
+        </div>
+        <button type="button" class="btn btn-tinted btn-xs" id="copyHotBtn" data-act="copyHot" hidden>Chép nhóm săn gấp</button>
+      </div>
       <div class="table-wrap">
         <table class="data-table">
           <thead>

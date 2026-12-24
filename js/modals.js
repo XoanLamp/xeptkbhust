@@ -36,20 +36,131 @@ function compactSchedLines(rows){
   });
 }
 
-/* --- MODAL 1: THÔNG TIN VỀ THỜI KHÓA BIỂU + SIS CHECKLIST --- */
-function getScheduleRows(){
+/* --- MODAL 1: THÔNG TIN VỀ THỜI KHÓA BIỂU + SIS SPRINT PRIORITY & CHECKLIST --- */
+const RE_PE_CODE = /^PE\d/i;
+const RE_MIL_CODE = /^MIL\d/i;
+const RE_PE_NAME = /\b(the chat|giao duc the chat|bong chuyen|bong da|bong ban|bong ro|cau long|boi loi|dien kinh|taekwondo|aerobic|khieu vu|the duc|vo thuat|pickelball|pickleball)\b/;
+const RE_MIL_NAME = /\b(quoc phong|an ninh|quan su)\b/;
+const RE_LLCT_CODE = /^(SSH|POL)\d/i;
+const RE_LLCT_NAME = /(triet hoc|kinh te chinh tri|chu nghia xa hoi|tu tuong ho chi minh|lich su dang|duong loi cach mang)/;
+const RE_HOT_GEN_CODE = /^(EM1170|EM1180|ED3220|ED3280|EM1010|TEX\d)/i;
+const RE_HOT_GEN_NAME = /(phap luat dai cuong|ky nang mem|tam ly hoc|van hoa kinh doanh|khoi nghiep|tu duy cong nghe|giao tiep kinh doanh)/;
+const RE_LANG_CODE = /^(FL|JP|FR|DE|KR)\d/i;
+const RE_LANG_NAME = /(^tieng (anh|nhat|phap|duc|han|trung)|\benglish\b|\btoeic\b|\bielts\b)/;
+const RE_CORE_GEN_CODE = /^(MI|PH|CH1|IT11)\d/i;
+
+function classifySisRow({hp, ten, loai, isLab, isReserve, isResCourse, sldk, slmax, hasTime}){
+  const loaiU = String(loai || '').toUpperCase().trim();
+  const tenN = norm(ten || '');
+  const isProject = /^(DA|ĐA|TT|KLTN|ĐATN|DATN)/.test(loaiU) || /\b(do an|thuc tap|khoa luan|project)\b/.test(tenN) || (!hasTime && !isReserve && !isLab);
+  const nearFull = (sldk != null && slmax > 0 && (sldk / slmax >= 0.90 || (slmax - sldk) <= 5));
+
+  // 1. Group-2 TN / Bảo lưu TN ALWAYS first (SIS strictly requires TN before LT+BT!)
+  if(isResCourse && isLab){
+    return {bucket:1, prio:10, badge:'Bước 1 · ĐK trước LT+BT', tone:'first'};
+  }
+  // 2. Thể chất / Quốc phòng (sells out in seconds on HUST SIS)
+  if(RE_PE_CODE.test(hp) || RE_PE_NAME.test(tenN)){
+    return {bucket:1, prio:14, badge:'Thể chất · Săn gấp', tone:'hot'};
+  }
+  if(RE_MIL_CODE.test(hp) || RE_MIL_NAME.test(tenN)){
+    return {bucket:1, prio:15, badge:'Quốc phòng · Săn gấp', tone:'hot'};
+  }
+  // 3. Independent or separated Lab / Practicum (TN / TH — small 15-25 seat shifts)
+  if((isLab || loaiU === 'TN' || loaiU === 'TH') && !isProject){
+    return {bucket:1, prio:18, badge:(loaiU === 'TH' ? 'TH' : 'TN') + ' · Kíp ít chỗ', tone:'lab'};
+  }
+  // 4. Triết học / Lý luận chính trị (SSH*)
+  if(RE_LLCT_CODE.test(hp) || RE_LLCT_NAME.test(tenN)){
+    return {bucket:1, prio:22, badge:'Triết / LLCT · Nhanh hết', tone:'fast'};
+  }
+  // 5. Pháp luật / Kỹ năng mềm / Tâm lý học / Văn hóa KD / Khởi nghiệp
+  if(RE_HOT_GEN_CODE.test(hp) || RE_HOT_GEN_NAME.test(tenN)){
+    return {bucket:1, prio:26, badge:'Đại cương · Nhanh hết', tone:'fast'};
+  }
+  // 6. Ngoại ngữ (FL*, JP*, FR*, Tiếng Anh/Nhật/Pháp...)
+  if(RE_LANG_CODE.test(hp) || RE_LANG_NAME.test(tenN)){
+    return {bucket:1, prio:30, badge:'Ngoại ngữ · Nhanh hết', tone:'fast'};
+  }
+  // 7. Real seat scarcity from Excel data (SLĐK/SLMax >= 90% or <= 5 seats left)
+  if(nearFull){
+    if(isResCourse && !isLab){
+      // Still strictly AFTER its paired Bước 1 TN (10 < 42)!
+      return {bucket:1, prio:42, badge:'Bước 2 · Sau TN · Sắp đầy', tone:'second'};
+    }
+    return {bucket:1, prio:34, badge:'Sắp đầy ' + sldk + '/' + slmax, tone:'hot'};
+  }
+  // 8. Very low max-capacity class in Excel (<= 25 seats, excluding Projects & Group-2 LT+BT)
+  if(slmax > 0 && slmax <= 25 && !isProject && !(isResCourse && !isLab)){
+    return {bucket:1, prio:38, badge:'Ít chỗ · Max ' + slmax, tone:'fast'};
+  }
+  // 9. Group-2 LT+BT (always strictly AFTER its Bước 1 TN)
+  if(isResCourse && !isLab){
+    return {bucket:2, prio:52, badge:'Bước 2 · ĐK sau TN', tone:'second'};
+  }
+  // 10. General foundation courses (MI*, PH*, CH1*, IT11*)
+  if(RE_CORE_GEN_CODE.test(hp) && !isProject){
+    return {bucket:2, prio:60, badge:'', tone:''};
+  }
+  // 11. Major courses vs Projects/Internships
+  if(isProject){
+    return {bucket:2, prio:85, badge:'', tone:''};
+  }
+  return {bucket:2, prio:70, badge:'', tone:''};
+}
+
+function getScheduleRows(sortMode){
   const e = cur(); if(!e) return [];
+  const mode = sortMode || UI.sisSortMode || 'priority';
+  const cfg = readCfg(), db = getLocalDB();
+  const reserveCourseSet = new Set();
+  (e.allOpts || e.opts).forEach(o => {
+    const c = S.courses[o.hp];
+    if(c && !reserveCourseSet.has(o.hp)){
+      const h = hierarchyCore(c, cfg, db);
+      if(h.hasReserveTN) reserveCourseSet.add(o.hp);
+    }
+  });
+
   const rows = [], seen = new Set();
   (e.allOpts || e.opts).forEach(o => {
+    const isResCourse = reserveCourseSet.has(o.hp);
     const by = {};
     o.rows.forEach(r => (by[r.maLop] = by[r.maLop] || []).push(r));
-    Object.keys(by).forEach(code => {
+    const codes = Object.keys(by);
+    // Process primary code first so auto-attached mother LT can inherit its child BT's priority slot cleanly
+    codes.sort((a, b) => (a === o.maLop ? 0 : 1) - (b === o.maLop ? 0 : 1));
+    let primaryMeta = null;
+
+    codes.forEach(code => {
       if(seen.has(code)) return; seen.add(code);
       const r0 = by[code][0];
+      const primary = (code === o.maLop);
       const schedLines = compactSchedLines(by[code]);
       const extraBadges = [r0.teachingType, r0.dotMo ? 'Đợt ' + r0.dotMo : ''].filter(Boolean).join(' · ');
+      const isLab = !!o.isTN || !!o.isReserve;
+      const sisOrder = isResCourse ? (isLab ? 1 : 2) : 0;
+      const sisStep = isResCourse
+        ? (isLab ? 'Bước 1 · ĐK trước LT+BT' : 'Bước 2 · ĐK sau TN')
+        : '';
+
+      const cls = primary
+        ? classifySisRow({
+            hp:r0.hp, ten:r0.ten, loai:r0.loai, isLab, isReserve:!!o.isReserve,
+            isResCourse, sldk:r0.sldk, slmax:r0.slmax, hasTime:schedLines.length > 0
+          })
+        : (primaryMeta
+            ? {bucket:primaryMeta.bucket, prio:primaryMeta.prio, badge:'', tone:''}
+            : classifySisRow({
+                hp:r0.hp, ten:r0.ten, loai:r0.loai, isLab, isReserve:!!o.isReserve,
+                isResCourse, sldk:r0.sldk, slmax:r0.slmax, hasTime:schedLines.length > 0
+              }));
+      if(primary) primaryMeta = cls;
+
       rows.push({
-        code, primary:(code === o.maLop), hp:r0.hp, ten:r0.ten, loai:r0.loai,
+        code, primary, hp:r0.hp, ten:r0.ten, loai:r0.loai,
+        isLab, isReserve:!!o.isReserve, sisOrder, sisStep,
+        sisBucket:cls.bucket, sisPrio:cls.prio, sisBadge:cls.badge, sisBadgeTone:cls.tone,
         ghiChu:[r0.ghiChu, r0.chuY, extraBadges].filter(Boolean).join(' · '),
         sched:schedLines.length
           ? schedLines.join('<br>')
@@ -59,7 +170,21 @@ function getScheduleRows(){
       });
     });
   });
-  rows.sort((a, b) => a.hp.localeCompare(b.hp) || a.code.localeCompare(b.code));
+
+  if(mode === 'course'){
+    // Alphabetical by course, still strictly keeping Group-2 TN before LT+BT & primary before attached LT
+    rows.sort((a, b) => a.hp.localeCompare(b.hp) || (a.sisOrder - b.sisOrder) || (a.primary ? 0 : 1) - (b.primary ? 0 : 1) || a.code.localeCompare(b.code));
+  } else {
+    // SIS Sprint Priority: TN / Thể chất / Triết & fast-filling slots FIRST, Major courses BELOW (Group-2 Bước 1 always < Bước 2!)
+    rows.sort((a, b) =>
+      (a.sisBucket - b.sisBucket) ||
+      (a.sisPrio - b.sisPrio) ||
+      a.hp.localeCompare(b.hp) ||
+      (a.sisOrder - b.sisOrder) ||
+      ((a.primary ? 0 : 1) - (b.primary ? 0 : 1)) ||
+      a.code.localeCompare(b.code)
+    );
+  }
   return rows;
 }
 
@@ -68,25 +193,83 @@ function updateSisProgress(rows){
   $('sisProgLabel').textContent = done + ' / ' + rows.length + ' lớp đã đăng ký trên SIS';
 }
 
-function openInfoSheet(){
-  const rows = getScheduleRows();
-  if(!rows.length) return;
-  $('infoTableBody').innerHTML = rows.map(r => {
-    const done = S.sisDone.has(r.code);
-    return '<tr class="' + (done ? 'done' : '') + '">' +
-      '<td><input type="checkbox" name="sis-' + esc(r.code) + '" data-sis="' + esc(r.code) + '"' + (done ? ' checked' : '') + ' style="width:17px;height:17px;accent-color:var(--blue)" aria-label="Đã đăng ký ' + esc(r.code) + '"></td>' +
-      '<td><button type="button" class="code-copy" data-act="copy" data-text="' + esc(r.code) + '" data-msg="Đã chép mã lớp ' + esc(r.code) + '">' + esc(r.code) +
-      ' <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>' +
-      (r.primary ? '' : '<div style="font-size:11.5px;color:var(--text-3);padding-left:8px">Lớp kèm tự gắn</div>') + '</td>' +
-      '<td class="mono" style="font-weight:600">' + esc(r.hp) + '</td>' +
-      '<td style="font-weight:500">' + esc(r.ten) + '</td>' +
-      '<td><span class="count-pill">' + esc(r.loai) + '</span></td>' +
-      '<td class="tnum" style="font-size:13px;color:var(--text-2);line-height:1.5">' + r.sched + '</td>' +
-      '<td style="font-size:13px;color:var(--text-2)">' + esc(r.ghiChu || '—') + '</td>' +
-    '</tr>';
-  }).join('');
+function renderInfoRowHtml(r, mode){
+  const done = S.sisDone.has(r.code);
+  const badgeTxt = (mode === 'course') ? r.sisStep : (r.sisBadge || r.sisStep);
+  const badgeTone = (mode === 'course') ? (r.sisOrder === 1 ? 'first' : 'second') : (r.sisBadgeTone || (r.sisOrder === 1 ? 'first' : 'second'));
+  const stepHtml = badgeTxt
+    ? '<div class="sis-step-badge ' + esc(badgeTone) + '">' + esc(badgeTxt) + '</div>'
+    : '';
+  return '<tr class="' + (done ? 'done' : '') + '">' +
+    '<td><input type="checkbox" name="sis-' + esc(r.code) + '" data-sis="' + esc(r.code) + '"' + (done ? ' checked' : '') + ' style="width:17px;height:17px;accent-color:var(--blue)" aria-label="Đã đăng ký ' + esc(r.code) + '"></td>' +
+    '<td><button type="button" class="code-copy" data-act="copy" data-text="' + esc(r.code) + '" data-msg="Đã chép mã lớp ' + esc(r.code) + '">' + esc(r.code) +
+    ' <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>' +
+    stepHtml +
+    (r.primary ? '' : '<div style="font-size:11.5px;color:var(--text-3);padding-left:8px">Lớp kèm tự gắn</div>') + '</td>' +
+    '<td class="mono" style="font-weight:600">' + esc(r.hp) + '</td>' +
+    '<td style="font-weight:500">' + esc(r.ten) + '</td>' +
+    '<td><span class="count-pill">' + esc(r.loai) + '</span></td>' +
+    '<td class="tnum" style="font-size:13px;color:var(--text-2);line-height:1.5">' + r.sched + '</td>' +
+    '<td style="font-size:13px;color:var(--text-2)">' + esc(r.ghiChu || '—') + '</td>' +
+  '</tr>';
+}
+
+function renderInfoSheetBody(){
+  const mode = UI.sisSortMode || 'priority';
+  const rows = getScheduleRows(mode);
+  if(!rows.length) return false;
+
+  const seg = $('sisSortSeg');
+  if(seg){
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    updateSegThumb(seg);
+  }
+
+  const hotPrimaryCount = rows.filter(r => r.sisBucket === 1 && r.primary).length;
+  const hotBtn = $('copyHotBtn');
+  if(hotBtn){
+    hotBtn.hidden = (hotPrimaryCount === 0);
+    if(hotPrimaryCount > 0){
+      hotBtn.textContent = 'Chép nhóm săn gấp (' + hotPrimaryCount + ')';
+    }
+  }
+
+  const resHPs = Array.from(new Set(rows.filter(r => r.sisOrder > 0).map(r => r.hp)));
+  const banner = $('sisOrderBanner');
+  if(banner){
+    if(resHPs.length){
+      banner.hidden = false;
+      banner.innerHTML = '<strong>Thứ tự nhập mã SIS (' + esc(resHPs.join(', ')) + '):</strong> Nhập <strong>mã TN / Bảo lưu trước</strong> (Bước 1), sau đó mới nhập <strong>mã LT+BT</strong> (Bước 2). Bảng dưới và nút <em>Chép mã SIS</em> đã tự xếp đúng thứ tự.';
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  let html = '';
+  if(mode === 'priority'){
+    const hotRows = rows.filter(r => r.sisBucket === 1);
+    const stdRows = rows.filter(r => r.sisBucket !== 1);
+    if(hotRows.length && stdRows.length){
+      html += '<tr class="sis-sec-row hot"><td colspan="7">Ưu tiên săn trước · TN/TH, Thể chất, Triết &amp; nhanh hết slot (' + hotRows.length + ' lớp)</td></tr>';
+      html += hotRows.map(r => renderInfoRowHtml(r, mode)).join('');
+      html += '<tr class="sis-sec-row"><td colspan="7">Môn chuyên ngành &amp; các lớp còn lại (' + stdRows.length + ' lớp)</td></tr>';
+      html += stdRows.map(r => renderInfoRowHtml(r, mode)).join('');
+    } else {
+      html = rows.map(r => renderInfoRowHtml(r, mode)).join('');
+    }
+  } else {
+    html = rows.map(r => renderInfoRowHtml(r, mode)).join('');
+  }
+
+  $('infoTableBody').innerHTML = html;
   updateSisProgress(rows);
+  return true;
+}
+
+function openInfoSheet(){
+  if(!renderInfoSheetBody()) return;
   openSheet('sheet-info');
+  requestAnimationFrame(() => updateSegThumb($('sisSortSeg'), true));
 }
 
 /* --- MODAL 2: CLASS INSPECTOR + LIVE CLASS SWAPPER --- */
@@ -447,7 +630,7 @@ function extractSisCodes(raw){
 }
 
 TKB.modals = {
-  getScheduleRows, updateSisProgress, openInfoSheet, openInspector, performLiveSwap, openClusterSheet, CfgModal, openConfig, renderConfig, saveConfig, updateOrModalPreview, openOrModal, stepOrPick, saveOrGroup, extractSisCodes
+  classifySisRow, getScheduleRows, updateSisProgress, renderInfoSheetBody, openInfoSheet, openInspector, performLiveSwap, openClusterSheet, CfgModal, openConfig, renderConfig, saveConfig, updateOrModalPreview, openOrModal, stepOrPick, saveOrGroup, extractSisCodes
 };
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));
